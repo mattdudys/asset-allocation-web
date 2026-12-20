@@ -1,0 +1,52 @@
+const currencyFormatter = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+const sharesFormatter = new Intl.NumberFormat('en-US', {
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 6,
+});
+
+export function formatCurrency(value: number): string {
+  return currencyFormatter.format(value);
+}
+
+export function formatShares(value: number): string {
+  return sharesFormatter.format(value);
+}
+
+export function formatPercent(fraction: number, decimals = 1): string {
+  return `${(fraction * 100).toFixed(decimals)}%`;
+}
+
+export function formatSignedPercent(fraction: number, decimals = 1): string {
+  const pct = (fraction * 100).toFixed(decimals);
+  return fraction > 0 ? `+${pct}%` : `${pct}%`;
+}
+
+export function formatClockTime(epochMs: number): string {
+  return new Date(epochMs).toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
+export function formatShortDate(isoOrEpoch: string | number): string {
+  return new Date(isoOrEpoch).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
+export function isIosStandalone(): boolean {
+  if (typeof window === 'undefined') return false;
+  const mediaMatch =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(display-mode: standalone)').matches;
+  const legacyStandalone = (window.navigator as { standalone?: boolean }).standalone === true;
+  return mediaMatch || legacyStandalone;
+}

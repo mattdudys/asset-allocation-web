@@ -1,0 +1,120 @@
+{
+  "sourceRepo": "mattdudys/asset-allocation",
+  "sourceCommit": "68fde7a6ab7222f83cecb497c7e7bde9e8e6f189",
+  "sourceFile": "data/portfolio_config.yaml",
+  "cashOverride": 10000.0,
+  "yaml": "cash_value: 2018.49\ncash_target: 2000.0\nholdings:\n  VOO: 50\n  VIOV: 300\n  FNILX: 30\n  VYMI: 125\n  VSS: 90\n  VGIT: 157\n  SUB: 234\n  VTEB: 317\nasset_classes:\n  - name: Equity\n    asset_classes:\n      - name: US Equity\n        asset_classes:\n          - name: US Large Cap Blend\n            target_weight: 0.21\n            holdings: [\"VOO\", \"FNILX\"]\n          - name: US Small Cap Value\n            target_weight: 0.21\n            holdings: [\"VIOV\", \"FISVX\"]\n      - name: International Equity\n        asset_classes:\n          - name: International Large Cap Blend\n            target_weight: 0.09\n            holdings: [\"VYMI\", \"EFV\"]\n          - name: International Small Cap Value\n            target_weight: 0.09\n            holdings: [\"VSS\", \"FNDC\"]\n  - name: Fixed Income\n    asset_classes:\n      - name: Intermediate-Term Bonds \n        target_weight: 0.06\n        holdings: [\"VGIT\", \"BND\"]\n      - name: Tax-Free Short-Term Bonds\n        target_weight: 0.16\n        holdings: [\"SUB\"]\n      - name: Tax-Free Intermediate-Term Bonds\n        target_weight: 0.18\n        holdings: [\"VTEB\"]\n",
+  "prices": {
+    "VOO": 542.3,
+    "VIOV": 94.15,
+    "FNILX": 21.4,
+    "VYMI": 76.8,
+    "VSS": 122.45,
+    "VGIT": 58.6,
+    "SUB": 105.2,
+    "VTEB": 49.95,
+    "FISVX": 23.1,
+    "EFV": 57.4,
+    "FNDC": 39.2,
+    "BND": 72.5
+  },
+  "expected": {
+    "before_value": 136273.65,
+    "before_investible": 134273.65,
+    "before_excess": 8000.0,
+    "grouped": [
+      { "ticker": "VTEB", "shares": 80, "price": 49.95, "amount": 3996.0 },
+      { "ticker": "VYMI", "shares": 32, "price": 76.8, "amount": 2457.6 },
+      { "ticker": "VSS", "shares": 8, "price": 122.45, "amount": 979.6 },
+      { "ticker": "VOO", "shares": 1, "price": 542.3, "amount": 542.3 }
+    ],
+    "after_cash": 2024.5,
+    "after_excess": 24.5,
+    "after_asset_classes": [
+      {
+        "name": "Total",
+        "value": 134249.15,
+        "actual_weight": 0.999818,
+        "underweight": false,
+        "overweight": false
+      },
+      {
+        "name": "Equity",
+        "value": 80602.0,
+        "actual_weight": 0.600282,
+        "underweight": false,
+        "overweight": false
+      },
+      {
+        "name": "US Equity",
+        "value": 56544.3,
+        "actual_weight": 0.421112,
+        "underweight": false,
+        "overweight": false
+      },
+      {
+        "name": "US Large Cap Blend",
+        "value": 28299.3,
+        "actual_weight": 0.210758,
+        "underweight": false,
+        "overweight": false
+      },
+      {
+        "name": "US Small Cap Value",
+        "value": 28245.0,
+        "actual_weight": 0.210354,
+        "underweight": false,
+        "overweight": false
+      },
+      {
+        "name": "International Equity",
+        "value": 24057.7,
+        "actual_weight": 0.179169,
+        "underweight": false,
+        "overweight": false
+      },
+      {
+        "name": "International Large Cap Blend",
+        "value": 12057.6,
+        "actual_weight": 0.089799,
+        "underweight": false,
+        "overweight": false
+      },
+      {
+        "name": "International Small Cap Value",
+        "value": 12000.1,
+        "actual_weight": 0.08937,
+        "underweight": false,
+        "overweight": false
+      },
+      {
+        "name": "Fixed Income",
+        "value": 53647.15,
+        "actual_weight": 0.399536,
+        "underweight": false,
+        "overweight": false
+      },
+      {
+        "name": "Intermediate-Term Bonds",
+        "value": 9200.2,
+        "actual_weight": 0.068518,
+        "underweight": false,
+        "overweight": false
+      },
+      {
+        "name": "Tax-Free Short-Term Bonds",
+        "value": 24616.8,
+        "actual_weight": 0.183333,
+        "underweight": false,
+        "overweight": false
+      },
+      {
+        "name": "Tax-Free Intermediate-Term Bonds",
+        "value": 19830.15,
+        "actual_weight": 0.147685,
+        "underweight": false,
+        "overweight": false
+      }
+    ]
+  }
+}

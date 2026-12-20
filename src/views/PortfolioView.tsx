@@ -1,0 +1,242 @@
+import { useMemo, useState } from 'react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
+import { BandBar } from '../components/BandBar.tsx';
+import { buildPortfolio } from '../domain/portfolio.ts';
+import type { AssetClassSnapshot, PortfolioConfig } from '../domain/types.ts';
+import { formatCurrency, formatPercent, formatShares, formatSignedPercent } from '../format.ts';
+import type { EffectivePricesResult } from '../quotes/resolvePrices.ts';
+
+interface PortfolioViewProps {
+  portfolio: PortfolioConfig;
+  effective: EffectivePricesResult;
+  onOpenPriceOverride: (ticker: string) => void;
+}
+
+export function PortfolioView({ portfolio, effective, onOpenPriceOverride }: PortfolioViewProps) {
+  const [collapsedPaths, setCollapsedPaths] = useState<Set<string>>(() => new Set());
+
+  const snapshotResult = useMemo(() => {
+    if (effective.missingRequiredTickers.length > 0) {
+      return { status: 'missing' as const, missing: effective.missingRequiredTickers };
+    }
+    const built = buildPortfolio(portfolio, effective.prices);
+    if (built.investibleValue <= 0) {
+      return { status: 'zero' as const };
+    }
+    return { status: 'ok' as const, snapshot: built.snapshot(portfolio) };
+  }, [portfolio, effective.prices, effective.missingRequiredTickers]);
+
+  const toggleCollapse = (key: string) => {
+    setCollapsedPaths((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  if (snapshotResult.status === 'missing') {
+    return (
+      <div className="space-y-4">
+        <h1 className="text-2xl font-bold tracking-tight">Portfolio</h1>
+        <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
+          Missing quotes for {snapshotResult.missing.join(', ')}. Refresh quotes on Invest or tap a
+          ticker below to set a manual price:
+          <div className="mt-3 flex flex-wrap gap-2">
+            {snapshotResult.missing.map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => onOpenPriceOverride(t)}
+                className="min-h-[36px] rounded-lg border border-amber-400 bg-white px-3 text-xs font-semibold text-amber-900 dark:bg-slate-900 dark:text-amber-200"
+              >
+                Set {t}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (snapshotResult.status === 'zero') {
+    return (
+      <div className="space-y-4">
+        <h1 className="text-2xl font-bold tracking-tight">Portfolio</h1>
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+          Add holdings or excess cash above your cash target to view allocation percentages and 5/25
+          rebalance bands.
+        </div>
+      </div>
+    );
+  }
+
+  const { snapshot } = snapshotResult;
+
+  const renderNode = (node: AssetClassSnapshot) => {
+    const key = node.path.join(' / ');
+    const isCollapsed = collapsedPaths.has(key);
+    const indentPx = Math.max(0, (node.depth - 1) * 12);
+
+    if (node.depth === 0) {
+      return (
+        <div key={key} className="space-y-2.5">
+          {node.children.map((child) => renderNode(child))}
+        </div>
+      );
+    }
+
+    const badgeLabel = node.underweight ? 'Under' : node.overweight ? 'Over' : 'In Band';
+    const badgeClass = node.underweight
+      ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+      : node.overweight
+        ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
+        : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300';
+
+    return (
+      <div key={key} className="space-y-1.5">
+        <div
+          style={{ marginLeft: `${indentPx}px` }}
+          className={`rounded-2xl border bg-white p-3.5 shadow-sm dark:bg-slate-900 ${
+            node.isComposite
+              ? 'border-slate-200 dark:border-slate-800'
+              : 'border-slate-200/80 dark:border-slate-800/80'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => toggleCollapse(key)}
+            className="w-full space-y-2 text-left"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-1">
+                {isCollapsed ? (
+                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+                ) : (
+                  <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
+                )}
+                <span
+                  className={`truncate ${
+                    node.isComposite ? 'text-sm font-bold' : 'text-sm font-semibold'
+                  }`}
+                >
+                  {node.name}
+                </span>
+              </div>
+              <span className="shrink-0 text-sm font-semibold tabular-nums">
+                {formatCurrency(node.value)}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pl-5 text-xs tabular-nums">
+              <span className="text-slate-500 dark:text-slate-400">
+                <strong className="text-slate-800 dark:text-slate-100">
+                  {formatPercent(node.actualWeight)}
+                </strong>{' '}
+                / {formatPercent(node.targetWeight)}
+              </span>
+              <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${badgeClass}`}>
+                {badgeLabel} · {formatSignedPercent(node.fractionalDeviation, 0)}
+              </span>
+            </div>
+
+            <div className="pl-5">
+              <BandBar
+                name={node.name}
+                actualWeight={node.actualWeight}
+                targetWeight={node.targetWeight}
+                minTargetWeight={node.minTargetWeight}
+                maxTargetWeight={node.maxTargetWeight}
+                rebalanceBand={node.rebalanceBand}
+                underweight={node.underweight}
+                overweight={node.overweight}
+              />
+            </div>
+          </button>
+
+          {!isCollapsed && !node.isComposite && node.holdings.length > 0 && (
+            <div className="mt-3 divide-y divide-slate-100 border-t border-slate-100 pt-1 dark:divide-slate-800 dark:border-slate-800">
+              {node.holdings.map((h) => {
+                const isManual = effective.sources[h.ticker] === 'manual';
+                return (
+                  <div
+                    key={h.ticker}
+                    className="flex items-center justify-between gap-2 py-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-semibold text-slate-900 dark:text-slate-100">
+                          {h.ticker}
+                        </span>
+                        {h.isPrimaryBuyTarget && (
+                          <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                            #1 BUY
+                          </span>
+                        )}
+                        {isManual && (
+                          <span className="rounded bg-sky-100 px-1.5 py-0.5 text-[9px] font-semibold text-sky-700 dark:bg-sky-950 dark:text-sky-300">
+                            Manual
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 tabular-nums text-slate-500 dark:text-slate-400">
+                        {formatShares(h.shares)} sh
+                      </p>
+                    </div>
+
+                    <div className="shrink-0 text-right tabular-nums">
+                      <p className="font-medium text-slate-800 dark:text-slate-200">
+                        {formatCurrency(h.value)}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => onOpenPriceOverride(h.ticker)}
+                        className="mt-0.5 text-[11px] font-medium text-emerald-600 underline decoration-emerald-400/60 underline-offset-2 dark:text-emerald-400"
+                      >
+                        {h.price !== null ? `${formatCurrency(h.price)}/sh` : 'Set price'}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {!isCollapsed && node.isComposite && node.children.map((child) => renderNode(child))}
+      </div>
+    );
+  };
+
+  return (
+    <div className="space-y-4">
+      <h1 className="text-2xl font-bold tracking-tight">Portfolio</h1>
+
+      <section className="grid grid-cols-2 gap-2.5 tabular-nums">
+        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">Total Value</p>
+          <p className="mt-0.5 text-lg font-bold">{formatCurrency(snapshot.value)}</p>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">Invested</p>
+          <p className="mt-0.5 text-lg font-bold">{formatCurrency(snapshot.root.value)}</p>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">Cash / Target</p>
+          <p className="mt-0.5 text-sm font-semibold">
+            {formatCurrency(snapshot.cash)} /{' '}
+            {snapshot.cashTarget === null ? 'None' : formatCurrency(snapshot.cashTarget)}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">Excess Cash</p>
+          <p className="mt-0.5 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+            {formatCurrency(snapshot.excessCash)}
+          </p>
+        </div>
+      </section>
+
+      <section className="space-y-2">{renderNode(snapshot.root)}</section>
+    </div>
+  );
+}
