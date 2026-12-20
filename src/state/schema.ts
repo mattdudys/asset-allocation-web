@@ -5,7 +5,7 @@ export const STORAGE_KEY = 'asset_allocation_web:v1';
 export const CURRENT_SCHEMA_VERSION = 1;
 export const MAX_HISTORY_ENTRIES = 500;
 
-export type TabId = 'invest' | 'portfolio' | 'holdings' | 'history';
+export type TabId = 'invest' | 'portfolio' | 'holdings' | 'history' | 'settings';
 
 export interface SessionStep {
   readonly ticker: string;

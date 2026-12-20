@@ -1019,3 +1019,34 @@ On `2026-12-19`, the initial draft underwent 6 parallel EGM Goldfish reviews (`e
 - **P0 resolved (12/12):** Mutual fund manual NAV mode + per-ticker HTTP `403` (`P0-1`); `UNDO_BUY` session-ID scoping, `cashDeducted`, share guard, non-eviction, idempotent `START_SESSION` (`P0-2`); `currentStepIndex: number | null`, `SELECT_STEP`, pill-tap rules, Mermaid semicolon fix (`P0-3`); `< $1.00` warning + `10,000` iteration cap (`P0-4`); CSP, `no-referrer`, `?token=` redaction, Clear API Key, shared-origin risk note (`P0-5`); merge-on-refresh + `SET_QUOTE_PROVIDER` cache clear (`P0-6`); `%BASE_URL%apple-touch-icon.png` + complete manifest (`P0-7`); canonical `src/domain/types.ts` + snapshot/parser/plan signatures (`P0-8`); full Structure editor rules (`P0-9`); complete `deploy.yml` + frozen `golden-parity.json` (`P0-10`); demo counts corrected `13 -> 12/8/8` (`P0-11`); §4.2 vs §10 Q3 draft wording resolved (`P0-12`).
 - **P1 resolved (21/21):** Removed `+ Number.EPSILON` & aligned loop precision with Python; guarded `investibleValue <= 0`; completed YAML edge-case table & `holdings: {}` export; tagged TS-only rules vs Python parity; strict `< 0.001` weight check; exact Python-verified demo wireframes (`VTEB × 80`, `VYMI × 32`, `VSS × 8`, `VOO × 1`); Finnhub `t`, `AbortController`, `Promise.allSettled`; pure reducer + sync `dispatch` write; iOS storage silo warning & `registerType: 'prompt'`; mid-session guard matrix & `storage` listener; shared validator & redacted inline recovery screen; strict currency parser; §3 glossary & Swedroe 5/25 display note; Onboarding no-key flow; complete reducer catalog + ID fallback; `InvestView` cash editing; UI state/copy table; Vitest config & expanded test matrix; canonical tab names; relocated diagram & `SITEMAP.md` polish; non-conflicting OOP/provider trims (kept `BuyingSession.id` and `assetClassPath`).
 - **P2 resolved (12/12):** Expanded acronyms on first use; 350ms double-tap guard & `overflow-x-auto` pills; dropped Holdings search box, added `BandBar` `aria-label` & inclusive bounds; static clock timestamp & shared `YamlImportPanel`; `noUncheckedIndexedAccess` snippets; `BRK.B` encoding; `test_asset_class.py` & `transaction.py` citations; formatting, filename, and `investibleValue` spelling normalization; `dist/` asset-path CI smoke check.
+
+---
+
+## 12. v1.1 Polish & UX Upgrades Addendum (2026-12-20)
+
+This addendum records the approved v1.1 UX polish and testability upgrades while preserving all v1 constraints (100% static GitHub Pages, iOS PWA `390×844` baseline, buy-only accumulation, `localStorage`-only, ETF-only, no personal data or API keys committed).
+
+1. **iOS PWA Status Bar & Safe-Area Header Fix:**
+   - Switch `<meta name="apple-mobile-web-app-status-bar-style">` from `black-translucent` to `default` and add `<meta name="mobile-web-app-capable" content="yes" />` in `index.html` to eliminate iOS's forced progressive top status-bar blur overlapping the header.
+   - Align dark `<meta name="theme-color">` and PWA manifest `theme_color` to `#020617` (matching dark body background) and manifest `background_color` to `#f8fafc`.
+   - Introduce shared safe-area CSS variables in `src/index.css` (`--safe-top`, `--safe-bottom`, `--bottom-nav-height: calc(56px + var(--safe-bottom))`), update `.safe-top` to `calc(var(--safe-top) + 1rem)`, and render a fixed `.status-bar-shield` strip covering `var(--safe-top)` in matching light/dark background colors so scrolled content never bleeds behind the status bar / Dynamic Island.
+   - *Upgrade note:* On iOS, Home Screen web app meta tags are cached at install time — delete and re-add the existing Home Screen icon to apply the updated status-bar style.
+
+2. **Top-Level 5-Tab Bottom Navigation (`Invest` · `Portfolio` · `Holdings` · `History` · `Settings`):**
+   - **Approved choice:** Extract Settings into its own 5th bottom navigation tab (thumb-friendly, standard iOS HIG up to 5 tabs, zero top-header clutter) using `flex-1 min-w-0` tab buttons at `text-[11px] whitespace-nowrap` inside a fixed `56px` bar (`var(--bottom-nav-height)`).
+   - `HistoryView` becomes a dedicated, single-purpose read-only buy log tab (segmented control removed).
+   - `SettingsView` houses Quote Provider, Finnhub API Key, iOS Home Screen status card, and Data & Reset controls.
+
+3. **Guided Buying 1-Tap Copy Ticker:**
+   - Make the prominent ticker symbol on the `GuidedBuyingView` step card a 1-tap copy button (`Copy` → `Check` + `"Copied!"` feedback for `1.5s`, resetting on step change) with a Clipboard API + `execCommand('copy')` fallback and a fixed-height micro-caption (`"Tap ticker to copy"` / `"Copied!"`) to avoid layout shift.
+   - Keep 1-tap `Mark Bought (+N)` unchanged (no fill-price entry, inline share editing, or deposit tracker).
+   - Position the ephemeral Undo toast using `calc(var(--bottom-nav-height) + 0.75rem)` so it cleanly clears the bottom nav and iOS home indicator.
+
+4. **Invest Tab Sticky "Start Guided Buying" CTA Bar:**
+   - **Approved choice:** Dock a fixed sticky CTA bar directly above `BottomNav` (at `bottom: var(--bottom-nav-height)`) whenever a buyable plan exists and cash is not being edited.
+   - Keep the button visible and reachable with one thumb even when the Buy Plan Preview lists 6–8 tickers, showing the ticker count and estimated total spend alongside `"Start Guided Buying"`.
+   - Add bottom clearance (`pb-24`) to `InvestView` while the sticky bar is shown, and raise `UpdatePromptToast` above the sticky bar on the Invest tab.
+
+5. **Automated Mobile E2E Verification (`npm run test:e2e`):**
+   - Add a lightweight Playwright mobile (`390×844`, `deviceScaleFactor: 2`, `isMobile`, `hasTouch`) test suite (`e2e/mobile-flow.spec.ts`) running against the local Vite dev server with the Demo Portfolio and `MockQuoteProvider`.
+   - Verify onboarding, 4-ticker demo plan, 7-ticker sticky CTA above-the-fold visibility, 1-tap Copy Ticker clipboard contents, Guided Buying reload persistence and undo, Portfolio manual price override, Holdings inline edit + YAML export, dedicated read-only History, top-level Settings, dark-mode metadata/colors, zero console/page errors, zero horizontal overflow, and screenshot captures under `test-results/screenshots/`.

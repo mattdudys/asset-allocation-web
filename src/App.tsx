@@ -19,6 +19,7 @@ import { HoldingsView } from './views/HoldingsView.tsx';
 import { InvestView } from './views/InvestView.tsx';
 import { OnboardingView } from './views/OnboardingView.tsx';
 import { PortfolioView } from './views/PortfolioView.tsx';
+import { SettingsView } from './views/SettingsView.tsx';
 
 export function App() {
   const {
@@ -33,9 +34,6 @@ export function App() {
   } = useAppState();
 
   const [activeTab, setActiveTab] = useState<TabId>('invest');
-  const [historyInitialSegment, setHistoryInitialSegment] = useState<'history' | 'settings'>(
-    'history',
-  );
   const [overrideTicker, setOverrideTicker] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [quoteErrors, setQuoteErrors] = useState<QuoteError[]>([]);
@@ -134,6 +132,7 @@ export function App() {
   if (!portfolio || !effective) {
     return (
       <>
+        <div aria-hidden="true" className="status-bar-shield" />
         <OnboardingView
           onImportYaml={handleImportPortfolio}
           onLoadDemo={() => void handleLoadDemo()}
@@ -143,13 +142,11 @@ export function App() {
     );
   }
 
-  const goToSettings = () => {
-    setHistoryInitialSegment('settings');
-    setActiveTab('history');
-  };
+  const goToSettings = () => setActiveTab('settings');
 
   return (
     <div className="min-h-screen pb-24">
+      <div aria-hidden="true" className="status-bar-shield" />
       <main className="mx-auto max-w-md px-4 pb-6 safe-top">
         {storageError && <StorageBanner message={storageError} onDismiss={dismissStorageError} />}
         {externalUpdateNotice && (
@@ -214,11 +211,10 @@ export function App() {
           />
         )}
 
-        {activeTab === 'history' && (
-          <HistoryView
-            key={historyInitialSegment}
-            initialSegment={historyInitialSegment}
-            history={state.history}
+        {activeTab === 'history' && <HistoryView history={state.history} />}
+
+        {activeTab === 'settings' && (
+          <SettingsView
             settings={state.settings}
             hasActiveSession={state.activeSession !== null}
             onSetQuoteProvider={(provider) => {
@@ -242,14 +238,14 @@ export function App() {
 
       <BottomNav
         activeTab={activeTab}
-        onSelect={(tab) => {
-          if (tab !== 'history') setHistoryInitialSegment('history');
-          setActiveTab(tab);
-        }}
+        onSelect={setActiveTab}
         hasActiveSession={state.activeSession !== null}
       />
 
-      <UpdatePromptToast suppressed={state.activeSession !== null} />
+      <UpdatePromptToast
+        suppressed={state.activeSession !== null}
+        raised={activeTab === 'invest' && !state.activeSession}
+      />
 
       {overrideTicker && (
         <PriceOverrideSheet

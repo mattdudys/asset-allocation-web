@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, CheckCircle2, RotateCcw, SkipForward } from 'lucide-react';
+import { Check, CheckCircle2, Copy, RotateCcw, SkipForward } from 'lucide-react';
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
 import type { PortfolioConfig } from '../domain/types.ts';
 import { formatCurrency, formatShares } from '../format.ts';
@@ -16,6 +16,31 @@ interface GuidedBuyingViewProps {
   onCancel: () => void;
 }
 
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall through to legacy execCommand copy fallback.
+    }
+  }
+  try {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.left = '-9999px';
+    document.body.appendChild(textarea);
+    textarea.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(textarea);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
 export function GuidedBuyingView({
   session,
   portfolio,
@@ -28,11 +53,13 @@ export function GuidedBuyingView({
 }: GuidedBuyingViewProps) {
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [buttonCooldown, setButtonCooldown] = useState(false);
+  const [copiedTicker, setCopiedTicker] = useState<string | null>(null);
   const [toast, setToast] = useState<{ ticker: string; shares: number; tradeLogId: string } | null>(
     null,
   );
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cooldownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activePillRef = useRef<HTMLButtonElement | null>(null);
   const prevBoughtIdsRef = useRef<Map<string, string>>(
     new Map(
@@ -69,11 +96,25 @@ export function GuidedBuyingView({
   }, [session.currentStepIndex]);
 
   useEffect(() => {
+    setCopiedTicker(null);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+  }, [session.currentStepIndex]);
+
+  useEffect(() => {
     return () => {
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
       if (cooldownTimerRef.current) clearTimeout(cooldownTimerRef.current);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     };
   }, []);
+
+  const handleCopyTicker = async (ticker: string) => {
+    const ok = await copyTextToClipboard(ticker);
+    if (!ok) return;
+    setCopiedTicker(ticker);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopiedTicker(null), 1500);
+  };
 
   const handleMarkBought = (ticker: string) => {
     if (buttonCooldown) return;
@@ -174,7 +215,33 @@ export function GuidedBuyingView({
                   ? 'Skipped'
                   : 'Buy'}
             </p>
-            <p className="mt-1 text-5xl font-extrabold tracking-tight">{currentStep.ticker}</p>
+            <button
+              type="button"
+              aria-label={`Copy ticker ${currentStep.ticker}`}
+              onClick={() => void handleCopyTicker(currentStep.ticker)}
+              className="mt-1.5 inline-flex min-h-[56px] items-center justify-center gap-2.5 rounded-2xl px-4 py-1.5 transition-colors hover:bg-slate-100 active:scale-[0.98] dark:hover:bg-slate-800/80"
+            >
+              <span className="text-5xl font-extrabold tracking-tight">{currentStep.ticker}</span>
+              {copiedTicker === currentStep.ticker ? (
+                <Check
+                  className="h-5 w-5 text-emerald-600 dark:text-emerald-400"
+                  strokeWidth={2.6}
+                />
+              ) : (
+                <Copy className="h-5 w-5 text-slate-400 dark:text-slate-500" />
+              )}
+            </button>
+            <p
+              role="status"
+              aria-live="polite"
+              className={`mt-0.5 min-h-[18px] text-[11px] font-medium ${
+                copiedTicker === currentStep.ticker
+                  ? 'text-emerald-600 dark:text-emerald-400'
+                  : 'text-slate-400 dark:text-slate-500'
+              }`}
+            >
+              {copiedTicker === currentStep.ticker ? 'Copied!' : 'Tap ticker to copy'}
+            </p>
             <p className="mt-2 text-2xl font-bold tabular-nums text-slate-700 dark:text-slate-200">
               {currentStep.plannedShares} share{currentStep.plannedShares === 1 ? '' : 's'}
             </p>
@@ -281,7 +348,11 @@ export function GuidedBuyingView({
 
       {/* Ephemeral 5s Undo Toast */}
       {toast && (
-        <div role="status" className="fixed inset-x-0 bottom-20 z-40 mx-auto max-w-md px-4">
+        <div
+          role="status"
+          style={{ bottom: 'calc(var(--bottom-nav-height) + 0.75rem)' }}
+          className="fixed inset-x-0 z-40 mx-auto max-w-md px-4"
+        >
           <div className="flex items-center justify-between gap-3 rounded-2xl bg-slate-900 px-4 py-3 text-sm text-white shadow-lg dark:bg-slate-800">
             <span className="tabular-nums">
               Bought {toast.shares} {toast.ticker}

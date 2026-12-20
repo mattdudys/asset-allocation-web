@@ -105,6 +105,8 @@ export function InvestView({
 
   const canStart =
     planResult.ok && planResult.plan.orders.length > 0 && !isRefreshing && excessCash > 0;
+  const showStickyCta =
+    !editingCash && planResult.ok && planResult.plan.orders.length > 0 && excessCash > 0;
 
   const beforeLeaves = planResult.ok
     ? flattenAssetClassSnapshots(planResult.plan.beforeSnapshot.root).filter((n) => !n.isComposite)
@@ -114,7 +116,7 @@ export function InvestView({
     : [];
 
   return (
-    <div className="space-y-4">
+    <div className={`space-y-4 ${showStickyCta ? 'pb-24' : ''}`}>
       <header className="flex items-center justify-between">
         <h1 className="text-2xl font-bold tracking-tight">Invest</h1>
         <span
@@ -520,18 +522,33 @@ export function InvestView({
                   </div>
                 )}
               </div>
-
-              <button
-                type="button"
-                disabled={!canStart}
-                onClick={() => onStartSession(planResult.plan)}
-                className="min-h-[54px] w-full rounded-2xl bg-emerald-600 px-5 text-base font-bold text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:opacity-40"
-              >
-                Start Guided Buying
-              </button>
             </>
           )}
         </section>
+      )}
+
+      {showStickyCta && planResult.ok && (
+        <div
+          data-testid="sticky-buy-cta"
+          style={{ bottom: 'var(--bottom-nav-height)' }}
+          className="fixed inset-x-0 z-20 border-t border-slate-200/80 bg-slate-50/95 backdrop-blur-md dark:border-slate-800 dark:bg-slate-950/95"
+        >
+          <div className="mx-auto max-w-md px-4 py-2.5">
+            <button
+              type="button"
+              disabled={!canStart}
+              onClick={() => onStartSession(planResult.plan)}
+              className="flex min-h-[52px] w-full items-center justify-between rounded-2xl bg-emerald-600 px-5 text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:opacity-40"
+            >
+              <span className="text-base font-bold">Start Guided Buying</span>
+              <span className="text-xs font-semibold tabular-nums text-emerald-100">
+                {planResult.plan.orders.length} ticker
+                {planResult.plan.orders.length === 1 ? '' : 's'} · ~
+                {formatCurrency(planResult.plan.totalEstimatedSpend)}
+              </span>
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );

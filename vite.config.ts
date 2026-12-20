@@ -34,8 +34,8 @@ export default defineConfig(({ mode }) => {
           orientation: 'portrait',
           start_url: base,
           scope: base,
-          theme_color: '#0f172a',
-          background_color: '#ffffff',
+          theme_color: '#020617',
+          background_color: '#f8fafc',
           icons: [
             {
               src: 'pwa-192x192.png',
