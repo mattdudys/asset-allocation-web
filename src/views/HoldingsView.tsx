@@ -4,9 +4,10 @@ import { YamlImportPanel } from '../components/YamlImportPanel.tsx';
 import { parseNonNegativeDecimal } from '../domain/parseNumeric.ts';
 import { isCompositeConfig, type AssetClassConfig, type PortfolioConfig } from '../domain/types.ts';
 import { serializePortfolioYaml } from '../domain/yaml.ts';
-import { formatShares } from '../format.ts';
+import { formatShares, slugifyFilename } from '../format.ts';
 
 interface HoldingsViewProps {
+  accountName: string;
   portfolio: PortfolioConfig;
   lockedBySession: boolean;
   onUpdateShares: (ticker: string, shares: number) => void;
@@ -153,6 +154,7 @@ function ShareRow({
 }
 
 export function HoldingsView({
+  accountName,
   portfolio,
   lockedBySession,
   onUpdateShares,
@@ -180,7 +182,7 @@ export function HoldingsView({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `portfolio-${dateStamp}.yaml`;
+    a.download = `${slugifyFilename(accountName)}-${dateStamp}.yaml`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -235,7 +237,7 @@ export function HoldingsView({
       ) : (
         <div className="space-y-5">
           <section className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <h2 className="text-sm font-semibold">Export Current Portfolio</h2>
+            <h2 className="text-sm font-semibold">Export {accountName} (YAML)</h2>
             <textarea
               readOnly
               value={exportedYaml}
@@ -267,7 +269,7 @@ export function HoldingsView({
           </section>
 
           <section className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <h2 className="text-sm font-semibold">Import / Replace Portfolio</h2>
+            <h2 className="text-sm font-semibold">Replace {accountName} via YAML</h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Edit target weights, asset classes, or ticker preference order by importing updated
               YAML.

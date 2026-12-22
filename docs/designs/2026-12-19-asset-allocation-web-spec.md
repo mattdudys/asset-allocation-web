@@ -1050,3 +1050,27 @@ This addendum records the approved v1.1 UX polish and testability upgrades while
 5. **Automated Mobile E2E Verification (`npm run test:e2e`):**
    - Add a lightweight Playwright mobile (`390×844`, `deviceScaleFactor: 2`, `isMobile`, `hasTouch`) test suite (`e2e/mobile-flow.spec.ts`) running against the local Vite dev server with the Demo Portfolio and `MockQuoteProvider`.
    - Verify onboarding, 4-ticker demo plan, 7-ticker sticky CTA above-the-fold visibility, 1-tap Copy Ticker clipboard contents, Guided Buying reload persistence and undo, Portfolio manual price override, Holdings inline edit + YAML export, dedicated read-only History, top-level Settings, dark-mode metadata/colors, zero console/page errors, zero horizontal overflow, and screenshot captures under `test-results/screenshots/`.
+
+---
+
+## 13. v1.2 Multi-Account Support Addendum (2026-12-22)
+
+This addendum records the approved **v1.2 Multi-Account Support** architecture ahead of the v1.3 Visual Target-Weight & Hierarchy Editor. All existing constraints remain in effect (100% static GitHub Pages, iOS PWA `390×844` baseline, buy-only accumulation, `localStorage`-only, ETF-only, no personal data or API keys committed).
+
+1. **Data Model (`AppStateV2`, `schemaVersion: 2`):**
+   - Stored on the existing `asset_allocation_web:v1` `localStorage` key (no hidden zombie backup key).
+   - Each `Account` owns `{ id, name, portfolio, activeSession, history }` — strictly isolated per account across **Invest**, **Portfolio**, **Holdings**, **Guided Buying**, and **History** (no combined household view).
+   - `quotes`, `manualPrices`, and `settings` (`quoteProvider`, `finnhubApiKey`, `dismissedInstallBanner`) are shared globally across all accounts. `SET_QUOTE_PROVIDER` is blocked if *any* account has an active buying session; `pruneManualPrices` retains tickers referenced by *any* account.
+   - `UPDATE_HOLDING_SHARES` accepts an optional `accountId` so an unmount flush when switching accounts always targets its originating account.
+
+2. **Automatic v1 → v2 Migration:**
+   - On load, `schemaVersion: 1` payloads are validated and upgraded in place into `AppStateV2`. A non-null v1 `portfolio` becomes Account #1 (`id: 'account-default'`, `name: 'My Portfolio'`, renameable anytime), preserving `activeSession`, `history`, `quotes`, `manualPrices`, and `settings` with zero data loss, and is immediately persisted back to `localStorage`.
+
+3. **Header Account Switcher & `AccountSwitcherSheet`:**
+   - A top utility bar above the active view renders a compact left-aligned switcher pill (`My Portfolio ▾`) and the global quote-provider badge (`Mock Quotes` / `Finnhub Live`) on the right, keeping the 5-tab `BottomNav` uncluttered.
+   - Tapping the switcher opens `AccountSwitcherSheet` to switch accounts, rename inline, delete (with confirmation), or **`+ Add Account`** via YAML import or a Demo Portfolio (where v1.3's Visual Editor will plug in).
+   - Active views are keyed by `activeAccount.id` so local edit state resets cleanly on switch, and switching/adding automatically refreshes quotes if the newly active account is missing required prices.
+
+4. **Backups (Per-Account YAML + All-Accounts JSON):**
+   - **Per-account YAML:** Exports remain 100% compatible with Python `PortfolioLoader`, downloading as `<account-slug>-YYYY-MM-DD.yaml`.
+   - **All-Accounts Backup (`.json`) in Settings:** 1-tap **Download Backup (.json)** exports `BackupPayloadV2` (`app`, `schemaVersion: 2`, `exportedAt`, `accounts`, `activeAccountId`, `manualPrices`, `quoteProvider`) — strictly excluding `finnhubApiKey` and cached `quotes`. **Restore Backup (.json)** validates the payload (also accepting migrated v1 JSON while ignoring any `finnhubApiKey`) and shows a confirmation dialog listing accounts before replacing local data.

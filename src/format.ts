@@ -42,6 +42,15 @@ export function formatShortDate(isoOrEpoch: string | number): string {
   });
 }
 
+export function slugifyFilename(name: string, fallback = 'portfolio'): string {
+  const slug = name
+    .toLowerCase()
+    .replace(/['’]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return slug || fallback;
+}
+
 export function isIosStandalone(): boolean {
   if (typeof window === 'undefined') return false;
   const mediaMatch =

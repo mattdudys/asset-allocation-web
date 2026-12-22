@@ -1,32 +1,205 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DEMO_PORTFOLIO } from '../../domain/demoPortfolio.ts';
-import { MAX_HISTORY_ENTRIES, STORAGE_KEY, createDefaultState } from '../schema.ts';
-import { loadAppState, saveAppState, trimHistory } from '../storage.ts';
+import type { PortfolioConfig } from '../../domain/types.ts';
+import {
+  DEFAULT_ACCOUNT_NAME,
+  MAX_HISTORY_ENTRIES,
+  STORAGE_KEY,
+  createDefaultState,
+  type AppStateV2,
+} from '../schema.ts';
+import {
+  loadAppState,
+  parseBackupJson,
+  saveAppState,
+  serializeBackupJson,
+  trimHistory,
+} from '../storage.ts';
+
+const IRA_PORTFOLIO: PortfolioConfig = {
+  cashValue: 2500,
+  cashTarget: 500,
+  holdings: { VTI: 10, VXUS: 10 },
+  assetClasses: [
+    { name: 'US Equity', targetWeight: 0.7, holdings: ['VTI'] },
+    { name: 'International Equity', targetWeight: 0.3, holdings: ['VXUS'] },
+  ],
+};
 
 describe('storage', () => {
   beforeEach(() => {
     window.localStorage.clear();
   });
 
-  it('test_storage_roundTripsValidState', () => {
-    const state = {
+  it('test_storage_roundTripsValidV2StateWithMultipleAccounts', () => {
+    const state: AppStateV2 = {
       ...createDefaultState(),
-      portfolio: DEMO_PORTFOLIO,
+      accounts: [
+        {
+          id: 'acct-1',
+          name: 'Brokerage',
+          portfolio: DEMO_PORTFOLIO,
+          activeSession: null,
+          history: [],
+        },
+        {
+          id: 'acct-2',
+          name: 'Roth IRA',
+          portfolio: IRA_PORTFOLIO,
+          activeSession: null,
+          history: [],
+        },
+      ],
+      activeAccountId: 'acct-2',
     };
 
     expect(saveAppState(state)).toEqual({ ok: true });
     const loaded = loadAppState();
     expect(loaded.status).toBe('ok');
     if (loaded.status === 'ok') {
-      expect(loaded.state.portfolio).toEqual(DEMO_PORTFOLIO);
+      expect(loaded.migratedFromV1).toBeUndefined();
+      expect(loaded.state.schemaVersion).toBe(2);
+      expect(loaded.state.accounts).toHaveLength(2);
+      expect(loaded.state.activeAccountId).toBe('acct-2');
+      expect(loaded.state.accounts[0]?.portfolio).toEqual(DEMO_PORTFOLIO);
+      expect(loaded.state.accounts[1]?.portfolio).toEqual(IRA_PORTFOLIO);
     }
+  });
+
+  it('test_storage_migratesV1StateToV2PreservingPortfolioSessionHistoryAndApiKey', () => {
+    const v1Payload = {
+      schemaVersion: 1,
+      portfolio: DEMO_PORTFOLIO,
+      quotes: { VOO: { ticker: 'VOO', price: 542.3, fetchedAt: 1000, source: 'mock' } },
+      manualPrices: { SUB: { price: 105, updatedAt: 2000, note: 'Manual check' } },
+      activeSession: {
+        id: 'sess-1',
+        currentStepIndex: 0,
+        steps: [
+          {
+            ticker: 'VTEB',
+            assetClassPath: ['Fixed Income', 'Tax-Free Intermediate-Term Bonds'],
+            leafAssetClassName: 'Tax-Free Intermediate-Term Bonds',
+            plannedShares: 10,
+            estimatedUnitPrice: 49.95,
+            estimatedAmount: 499.5,
+            status: 'pending',
+          },
+        ],
+      },
+      history: [
+        {
+          id: 'tx-1',
+          date: '2026-12-19T12:00:00Z',
+          ticker: 'VOO',
+          shares: 1,
+          cashDeducted: 542.3,
+          sessionId: 'sess-old',
+          undone: false,
+        },
+      ],
+      settings: {
+        quoteProvider: 'mock',
+        finnhubApiKey: 'keep-my-key',
+        dismissedInstallBanner: true,
+      },
+    };
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(v1Payload));
+
+    const loaded = loadAppState();
+
+    expect(loaded.status).toBe('ok');
+    if (loaded.status === 'ok') {
+      expect(loaded.migratedFromV1).toBe(true);
+      expect(loaded.state.schemaVersion).toBe(2);
+      expect(loaded.state.accounts).toHaveLength(1);
+      expect(loaded.state.accounts[0]?.name).toBe(DEFAULT_ACCOUNT_NAME);
+      expect(loaded.state.accounts[0]?.portfolio).toEqual(DEMO_PORTFOLIO);
+      expect(loaded.state.accounts[0]?.activeSession?.id).toBe('sess-1');
+      expect(loaded.state.accounts[0]?.history[0]?.id).toBe('tx-1');
+      expect(loaded.state.activeAccountId).toBe(loaded.state.accounts[0]?.id);
+      expect(loaded.state.quotes.VOO?.price).toBe(542.3);
+      expect(loaded.state.manualPrices.SUB?.note).toBe('Manual check');
+      expect(loaded.state.settings.finnhubApiKey).toBe('keep-my-key');
+      expect(loaded.state.settings.dismissedInstallBanner).toBe(true);
+    }
+  });
+
+  it('test_storage_backupJsonExcludesApiKeyAndRoundTripsMultipleAccounts', () => {
+    const state: AppStateV2 = {
+      ...createDefaultState(),
+      accounts: [
+        {
+          id: 'acct-1',
+          name: 'Brokerage',
+          portfolio: DEMO_PORTFOLIO,
+          activeSession: null,
+          history: [],
+        },
+        {
+          id: 'acct-2',
+          name: 'Roth IRA',
+          portfolio: IRA_PORTFOLIO,
+          activeSession: null,
+          history: [],
+        },
+      ],
+      activeAccountId: 'acct-2',
+      quotes: { VOO: { ticker: 'VOO', price: 542.3, fetchedAt: 1000, source: 'mock' } },
+      manualPrices: { SUB: { price: 105.5, updatedAt: 2000 } },
+      settings: {
+        quoteProvider: 'mock',
+        finnhubApiKey: 'super-secret-token',
+        dismissedInstallBanner: false,
+      },
+    };
+
+    const json = serializeBackupJson(state, '2026-12-22T00:00:00.000Z');
+    expect(json).not.toContain('super-secret-token');
+    expect(json).not.toContain('finnhubApiKey');
+    expect(json).not.toContain('"quotes"');
+
+    const parsed = parseBackupJson(json);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.backup.accounts).toHaveLength(2);
+      expect(parsed.backup.activeAccountId).toBe('acct-2');
+      expect(parsed.backup.manualPrices.SUB?.price).toBe(105.5);
+      expect(parsed.backup.quoteProvider).toBe('mock');
+    }
+  });
+
+  it('test_storage_parseBackupJsonRejectsInvalidPayload', () => {
+    expect(parseBackupJson('not json').ok).toBe(false);
+    expect(parseBackupJson(JSON.stringify({ schemaVersion: 2, accounts: [] })).ok).toBe(false);
+    expect(
+      parseBackupJson(
+        JSON.stringify({
+          schemaVersion: 2,
+          accounts: [
+            {
+              id: 'bad',
+              name: 'Broken',
+              portfolio: {
+                cashValue: 100,
+                cashTarget: 0,
+                holdings: {},
+                assetClasses: [{ name: 'Bad Weight', targetWeight: 0.5, holdings: ['VOO'] }],
+              },
+              activeSession: null,
+              history: [],
+            },
+          ],
+        }),
+      ).ok,
+    ).toBe(false);
   });
 
   it('test_storage_redactsApiKeyOnCorruptData', () => {
     window.localStorage.setItem(
       STORAGE_KEY,
-      '{"schemaVersion":1,"settings":{"finnhubApiKey":"super-secret"},"portfolio":"broken"}',
+      '{"schemaVersion":2,"settings":{"finnhubApiKey":"super-secret"},"accounts":"broken"}',
     );
 
     const loaded = loadAppState();

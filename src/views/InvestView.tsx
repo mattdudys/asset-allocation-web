@@ -117,17 +117,8 @@ export function InvestView({
 
   return (
     <div className={`space-y-4 ${showStickyCta ? 'pb-24' : ''}`}>
-      <header className="flex items-center justify-between">
+      <header>
         <h1 className="text-2xl font-bold tracking-tight">Invest</h1>
-        <span
-          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-            quoteProvider === 'mock'
-              ? 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-              : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-          }`}
-        >
-          {quoteProvider === 'mock' ? 'Mock Quotes' : 'Finnhub Live'}
-        </span>
       </header>
 
       {/* Cash Balance & Cash Target Card */}

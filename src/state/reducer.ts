@@ -9,15 +9,18 @@ import { validatePortfolioConfig } from '../domain/validation.ts';
 import type { ManualPrice, Quote } from '../quotes/types.ts';
 import { generateId } from './ids.ts';
 import {
+  DEFAULT_ACCOUNT_NAME,
   createDefaultState,
-  type AppStateV1,
+  getActiveAccount,
+  type Account,
+  type AppStateV2,
   type SessionStep,
   type TradeLogEntry,
 } from './schema.ts';
-import { trimHistory } from './storage.ts';
+import { trimHistory, type BackupPayloadV2 } from './storage.ts';
 
 export type AppAction =
-  | { type: 'HYDRATE'; state: AppStateV1 }
+  | { type: 'HYDRATE'; state: AppStateV2 }
   | { type: 'START_SESSION'; plan: BuyPlan; sessionId?: string }
   | { type: 'MARK_BOUGHT'; ticker: string; tradeLogId?: string; nowIso?: string }
   | { type: 'SKIP_STEP'; ticker: string }
@@ -26,9 +29,30 @@ export type AppAction =
   | { type: 'FINISH_SESSION' }
   | { type: 'CANCEL_SESSION' }
   | { type: 'UPDATE_CASH_AND_TARGET'; cashValue: number; cashTarget: number | null }
-  | { type: 'UPDATE_HOLDING_SHARES'; ticker: string; shares: number }
-  | { type: 'IMPORT_PORTFOLIO'; config: PortfolioConfig }
-  | { type: 'LOAD_DEMO'; config: PortfolioConfig; mockQuotes: Record<string, Quote> }
+  | { type: 'UPDATE_HOLDING_SHARES'; ticker: string; shares: number; accountId?: string }
+  | {
+      type: 'IMPORT_PORTFOLIO';
+      config: PortfolioConfig;
+      accountName?: string;
+      accountId?: string;
+    }
+  | {
+      type: 'ADD_ACCOUNT';
+      name: string;
+      config: PortfolioConfig;
+      accountId?: string;
+      mockQuotes?: Record<string, Quote>;
+    }
+  | { type: 'SELECT_ACCOUNT'; accountId: string }
+  | { type: 'RENAME_ACCOUNT'; accountId: string; name: string }
+  | { type: 'DELETE_ACCOUNT'; accountId: string }
+  | { type: 'RESTORE_BACKUP'; backup: BackupPayloadV2 }
+  | {
+      type: 'LOAD_DEMO';
+      config: PortfolioConfig;
+      mockQuotes: Record<string, Quote>;
+      accountId?: string;
+    }
   | { type: 'MERGE_QUOTES'; quotes: Record<string, Quote>; provider: 'finnhub' | 'mock' }
   | { type: 'SET_QUOTE_PROVIDER'; provider: 'finnhub' | 'mock' }
   | { type: 'SET_MANUAL_PRICE'; ticker: string; manualPrice: ManualPrice }
@@ -49,12 +73,14 @@ function collectReferencedTickers(nodes: AssetClassConfig[], out: Set<string>): 
   }
 }
 
-function pruneManualPrices(
+function pruneManualPricesAcrossAccounts(
   manualPrices: Record<string, ManualPrice>,
-  config: PortfolioConfig,
+  accounts: Account[],
 ): Record<string, ManualPrice> {
   const validTickers = new Set<string>();
-  collectReferencedTickers(config.assetClasses, validTickers);
+  for (const account of accounts) {
+    collectReferencedTickers(account.portfolio.assetClasses, validTickers);
+  }
   const next: Record<string, ManualPrice> = {};
   for (const [ticker, entry] of Object.entries(manualPrices)) {
     if (validTickers.has(ticker)) {
@@ -62,6 +88,22 @@ function pruneManualPrices(
     }
   }
   return next;
+}
+
+function updateAccount(
+  state: AppStateV2,
+  accountId: string,
+  updater: (account: Account) => Account,
+): AppStateV2 {
+  const idx = state.accounts.findIndex((a) => a.id === accountId);
+  if (idx < 0) return state;
+  const current = state.accounts[idx];
+  if (!current) return state;
+  const updated = updater(current);
+  if (updated === current) return state;
+  const nextAccounts = state.accounts.slice();
+  nextAccounts[idx] = updated;
+  return { ...state, accounts: nextAccounts };
 }
 
 function findNextPendingIndex(steps: SessionStep[], fromIndex: number): number | null {
@@ -74,14 +116,15 @@ function findNextPendingIndex(steps: SessionStep[], fromIndex: number): number |
   return null;
 }
 
-export function appReducer(state: AppStateV1, action: AppAction): AppStateV1 {
+export function appReducer(state: AppStateV2, action: AppAction): AppStateV2 {
   switch (action.type) {
     case 'HYDRATE':
       return action.state;
 
     case 'START_SESSION': {
+      const account = getActiveAccount(state);
       // Idempotent guard: never overwrite an active session.
-      if (state.activeSession !== null || !state.portfolio || action.plan.orders.length === 0) {
+      if (!account || account.activeSession !== null || action.plan.orders.length === 0) {
         return state;
       }
       const steps: SessionStep[] = action.plan.orders.map((order) => ({
@@ -93,29 +136,29 @@ export function appReducer(state: AppStateV1, action: AppAction): AppStateV1 {
         estimatedAmount: order.estimatedAmount,
         status: 'pending',
       }));
-      return {
-        ...state,
+      return updateAccount(state, account.id, (acct) => ({
+        ...acct,
         activeSession: {
           id: action.sessionId ?? generateId(),
           currentStepIndex: 0,
           steps,
         },
-      };
+      }));
     }
 
     case 'MARK_BOUGHT': {
-      const session = state.activeSession;
-      const portfolio = state.portfolio;
-      if (!session || !portfolio) return state;
+      const account = getActiveAccount(state);
+      const session = account?.activeSession;
+      if (!account || !session) return state;
 
       const stepIndex = session.steps.findIndex((s) => s.ticker === action.ticker);
       const step = stepIndex >= 0 ? session.steps[stepIndex] : undefined;
       if (!step || step.status === 'bought') return state; // Idempotent on double-tap
 
       const tradeLogId = action.tradeLogId ?? generateId();
-      const prevShares = portfolio.holdings[step.ticker] ?? 0;
+      const prevShares = account.portfolio.holdings[step.ticker] ?? 0;
       const nextShares = roundShares(prevShares + step.plannedShares);
-      const prevCash = portfolio.cashValue;
+      const prevCash = account.portfolio.cashValue;
       const nextCash = roundCash(Math.max(0, prevCash - step.estimatedAmount));
       const cashDeducted = roundCash(Math.max(0, prevCash - nextCash));
 
@@ -133,13 +176,13 @@ export function appReducer(state: AppStateV1, action: AppAction): AppStateV1 {
         undone: false,
       };
 
-      return {
-        ...state,
+      return updateAccount(state, account.id, (acct) => ({
+        ...acct,
         portfolio: {
-          ...portfolio,
+          ...acct.portfolio,
           cashValue: nextCash,
           holdings: {
-            ...portfolio.holdings,
+            ...acct.portfolio.holdings,
             [step.ticker]: nextShares,
           },
         },
@@ -148,13 +191,14 @@ export function appReducer(state: AppStateV1, action: AppAction): AppStateV1 {
           steps: nextSteps,
           currentStepIndex: findNextPendingIndex(nextSteps, stepIndex),
         },
-        history: trimHistory([newEntry, ...state.history], session.id),
-      };
+        history: trimHistory([newEntry, ...acct.history], session.id),
+      }));
     }
 
     case 'SKIP_STEP': {
-      const session = state.activeSession;
-      if (!session) return state;
+      const account = getActiveAccount(state);
+      const session = account?.activeSession;
+      if (!account || !session) return state;
       const stepIndex = session.steps.findIndex((s) => s.ticker === action.ticker);
       const step = stepIndex >= 0 ? session.steps[stepIndex] : undefined;
       if (!step || step.status === 'bought') return state;
@@ -162,45 +206,46 @@ export function appReducer(state: AppStateV1, action: AppAction): AppStateV1 {
       const nextSteps = session.steps.map((s, idx) =>
         idx === stepIndex ? { ...s, status: 'skipped' as const } : s,
       );
-      return {
-        ...state,
+      return updateAccount(state, account.id, (acct) => ({
+        ...acct,
         activeSession: {
           ...session,
           steps: nextSteps,
           currentStepIndex: findNextPendingIndex(nextSteps, stepIndex),
         },
-      };
+      }));
     }
 
     case 'SELECT_STEP': {
-      const session = state.activeSession;
-      if (!session) return state;
+      const account = getActiveAccount(state);
+      const session = account?.activeSession;
+      if (!account || !session) return state;
       const stepIndex = session.steps.findIndex((s) => s.ticker === action.ticker);
       if (stepIndex < 0) return state;
-      return {
-        ...state,
+      return updateAccount(state, account.id, (acct) => ({
+        ...acct,
         activeSession: {
           ...session,
           currentStepIndex: stepIndex,
         },
-      };
+      }));
     }
 
     case 'UNDO_BUY': {
       // Option B: Undo is strictly in-session only.
-      const session = state.activeSession;
-      const portfolio = state.portfolio;
-      if (!session || !portfolio) return state;
+      const account = getActiveAccount(state);
+      const session = account?.activeSession;
+      if (!account || !session) return state;
 
-      const entry = state.history.find((e) => e.id === action.tradeLogId);
+      const entry = account.history.find((e) => e.id === action.tradeLogId);
       if (!entry || entry.undone || entry.sessionId !== session.id) return state;
 
       const stepIndex = session.steps.findIndex((s) => s.tradeLogId === entry.id);
       if (stepIndex < 0) return state;
 
-      const currentShares = portfolio.holdings[entry.ticker] ?? 0;
+      const currentShares = account.portfolio.holdings[entry.ticker] ?? 0;
       const nextShares = roundShares(Math.max(0, currentShares - entry.shares));
-      const nextCash = roundCash(portfolio.cashValue + entry.cashDeducted);
+      const nextCash = roundCash(account.portfolio.cashValue + entry.cashDeducted);
 
       const nextSteps = session.steps.map((s, idx) => {
         if (idx !== stepIndex) return s;
@@ -208,17 +253,17 @@ export function appReducer(state: AppStateV1, action: AppAction): AppStateV1 {
         return { ...rest, status: 'pending' as const };
       });
 
-      const nextHistory = state.history.map((e) =>
+      const nextHistory = account.history.map((e) =>
         e.id === entry.id ? { ...e, undone: true } : e,
       );
 
-      return {
-        ...state,
+      return updateAccount(state, account.id, (acct) => ({
+        ...acct,
         portfolio: {
-          ...portfolio,
+          ...acct.portfolio,
           cashValue: nextCash,
           holdings: {
-            ...portfolio.holdings,
+            ...acct.portfolio.holdings,
             [entry.ticker]: nextShares,
           },
         },
@@ -228,16 +273,19 @@ export function appReducer(state: AppStateV1, action: AppAction): AppStateV1 {
           currentStepIndex: stepIndex,
         },
         history: nextHistory,
-      };
+      }));
     }
 
     case 'FINISH_SESSION':
-    case 'CANCEL_SESSION':
-      if (state.activeSession === null) return state;
-      return { ...state, activeSession: null };
+    case 'CANCEL_SESSION': {
+      const account = getActiveAccount(state);
+      if (!account || account.activeSession === null) return state;
+      return updateAccount(state, account.id, (acct) => ({ ...acct, activeSession: null }));
+    }
 
     case 'UPDATE_CASH_AND_TARGET': {
-      if (state.activeSession !== null || !state.portfolio) return state;
+      const account = getActiveAccount(state);
+      if (!account || account.activeSession !== null) return state;
       if (!Number.isFinite(action.cashValue) || action.cashValue < 0) return state;
       if (
         action.cashTarget !== null &&
@@ -245,55 +293,162 @@ export function appReducer(state: AppStateV1, action: AppAction): AppStateV1 {
       ) {
         return state;
       }
-      return {
-        ...state,
+      return updateAccount(state, account.id, (acct) => ({
+        ...acct,
         portfolio: {
-          ...state.portfolio,
+          ...acct.portfolio,
           cashValue: roundCash(action.cashValue),
           cashTarget: action.cashTarget === null ? null : roundCash(action.cashTarget),
         },
-      };
+      }));
     }
 
     case 'UPDATE_HOLDING_SHARES': {
-      if (state.activeSession !== null || !state.portfolio) return state;
+      const targetAccount = action.accountId
+        ? state.accounts.find((a) => a.id === action.accountId)
+        : getActiveAccount(state);
+      if (!targetAccount || targetAccount.activeSession !== null) return state;
       const ticker = action.ticker.trim().toUpperCase();
       if (!ticker || !Number.isFinite(action.shares) || action.shares < 0) return state;
-      return {
-        ...state,
+      return updateAccount(state, targetAccount.id, (acct) => ({
+        ...acct,
         portfolio: {
-          ...state.portfolio,
+          ...acct.portfolio,
           holdings: {
-            ...state.portfolio.holdings,
+            ...acct.portfolio.holdings,
             [ticker]: roundShares(action.shares),
           },
+        },
+      }));
+    }
+
+    case 'IMPORT_PORTFOLIO': {
+      if (validatePortfolioConfig(action.config).length > 0) return state;
+      const activeAccount = getActiveAccount(state);
+      if (!activeAccount) {
+        const newAccount: Account = {
+          id: action.accountId ?? generateId(),
+          name: action.accountName?.trim() || DEFAULT_ACCOUNT_NAME,
+          portfolio: action.config,
+          activeSession: null,
+          history: [],
+        };
+        return {
+          ...state,
+          accounts: [newAccount],
+          activeAccountId: newAccount.id,
+          manualPrices: pruneManualPricesAcrossAccounts(state.manualPrices, [newAccount]),
+        };
+      }
+      if (activeAccount.activeSession !== null) return state;
+      const updatedState = updateAccount(state, activeAccount.id, (acct) => ({
+        ...acct,
+        portfolio: action.config,
+      }));
+      return {
+        ...updatedState,
+        manualPrices: pruneManualPricesAcrossAccounts(
+          updatedState.manualPrices,
+          updatedState.accounts,
+        ),
+      };
+    }
+
+    case 'ADD_ACCOUNT': {
+      if (validatePortfolioConfig(action.config).length > 0) return state;
+      const newId = action.accountId ?? generateId();
+      const newName = action.name.trim() || `Account ${state.accounts.length + 1}`;
+      const newAccount: Account = {
+        id: newId,
+        name: newName,
+        portfolio: action.config,
+        activeSession: null,
+        history: [],
+      };
+      const nextQuotes =
+        action.mockQuotes && state.settings.quoteProvider === 'mock'
+          ? { ...state.quotes, ...action.mockQuotes }
+          : state.quotes;
+      return {
+        ...state,
+        accounts: [...state.accounts, newAccount],
+        activeAccountId: newId,
+        quotes: nextQuotes,
+      };
+    }
+
+    case 'SELECT_ACCOUNT': {
+      if (!state.accounts.some((a) => a.id === action.accountId)) return state;
+      if (state.activeAccountId === action.accountId) return state;
+      return {
+        ...state,
+        activeAccountId: action.accountId,
+      };
+    }
+
+    case 'RENAME_ACCOUNT': {
+      const trimmed = action.name.trim();
+      if (!trimmed) return state;
+      return updateAccount(state, action.accountId, (acct) =>
+        acct.name === trimmed ? acct : { ...acct, name: trimmed },
+      );
+    }
+
+    case 'DELETE_ACCOUNT': {
+      const remaining = state.accounts.filter((a) => a.id !== action.accountId);
+      if (remaining.length === state.accounts.length) return state;
+      const nextActiveId =
+        state.activeAccountId === action.accountId
+          ? (remaining[0]?.id ?? null)
+          : state.activeAccountId;
+      return {
+        ...state,
+        accounts: remaining,
+        activeAccountId: nextActiveId,
+        manualPrices: pruneManualPricesAcrossAccounts(state.manualPrices, remaining),
+      };
+    }
+
+    case 'RESTORE_BACKUP': {
+      const { backup } = action;
+      if (backup.accounts.length === 0) return state;
+      const nextActiveId =
+        backup.activeAccountId && backup.accounts.some((a) => a.id === backup.activeAccountId)
+          ? backup.activeAccountId
+          : (backup.accounts[0]?.id ?? null);
+      return {
+        ...state,
+        accounts: backup.accounts,
+        activeAccountId: nextActiveId,
+        quotes: {},
+        manualPrices: pruneManualPricesAcrossAccounts(backup.manualPrices, backup.accounts),
+        settings: {
+          ...state.settings,
+          quoteProvider: backup.quoteProvider,
         },
       };
     }
 
-    case 'IMPORT_PORTFOLIO': {
-      if (state.activeSession !== null) return state;
-      if (validatePortfolioConfig(action.config).length > 0) return state;
-      return {
-        ...state,
+    case 'LOAD_DEMO': {
+      const demoAccount: Account = {
+        id: action.accountId ?? generateId(),
+        name: 'Demo Portfolio',
         portfolio: action.config,
-        manualPrices: pruneManualPrices(state.manualPrices, action.config),
-      };
-    }
-
-    case 'LOAD_DEMO':
-      return {
-        ...state,
-        portfolio: action.config,
-        quotes: action.mockQuotes,
-        manualPrices: {},
         activeSession: null,
         history: [],
+      };
+      return {
+        ...state,
+        accounts: [demoAccount],
+        activeAccountId: demoAccount.id,
+        quotes: action.mockQuotes,
+        manualPrices: {},
         settings: {
           ...state.settings,
           quoteProvider: 'mock',
         },
       };
+    }
 
     case 'MERGE_QUOTES': {
       // Ignore late responses from a provider that is no longer active.
@@ -309,7 +464,7 @@ export function appReducer(state: AppStateV1, action: AppAction): AppStateV1 {
     }
 
     case 'SET_QUOTE_PROVIDER': {
-      if (state.activeSession !== null) return state;
+      if (state.accounts.some((a) => a.activeSession !== null)) return state;
       if (state.settings.quoteProvider === action.provider) return state;
       return {
         ...state,

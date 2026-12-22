@@ -201,14 +201,70 @@ test('mobile full flow: demo portfolio, sticky CTA with 7 tickers, copy/buy/relo
   await expectNoHorizontalOverflow(page);
   await page.screenshot({ path: 'test-results/screenshots/06-history-light.png' });
 
-  // 11. Settings tab (5th bottom nav tab)
+  // 11. Settings tab (5th bottom nav tab) — verify Backup & Restore All Accounts card
   await nav.getByRole('button', { name: 'Settings' }).click();
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
   await expect(page.getByText('Quote Provider')).toBeVisible();
   await expect(page.getByLabel('Finnhub API key')).toBeVisible();
+  await expect(page.getByText('Backup & Restore All Accounts')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Download Backup (.json)' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Restore Backup (.json)' })).toBeVisible();
   await expect(page.getByText('Data & Reset')).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await page.screenshot({ path: 'test-results/screenshots/07-settings-light.png' });
+
+  // 12. Multi-Account Switcher: rename Demo Portfolio -> Brokerage, add IRA via YAML, verify isolation
+  await nav.getByRole('button', { name: 'Invest' }).click();
+  const switcherPill = page.getByRole('button', { name: 'Switch account' });
+  await expect(switcherPill).toContainText('Demo Portfolio');
+  await switcherPill.click();
+  await expect(page.getByRole('heading', { name: 'Accounts' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/screenshots/10-account-switcher-light.png' });
+
+  await page.getByRole('button', { name: 'Rename Demo Portfolio' }).click();
+  await page.getByLabel('Account name').fill('Brokerage');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(switcherPill).toContainText('Brokerage');
+  await expect(page.getByRole('dialog').getByText('Brokerage')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Add Account' }).click();
+  await page.locator('#new-account-name').fill('IRA');
+  await page
+    .locator('textarea')
+    .fill(
+      [
+        'cash_value: 2500.0',
+        'cash_target: 500.0',
+        'holdings:',
+        '  VTI: 10',
+        '  VXUS: 10',
+        'asset_classes:',
+        '  - name: US Equity',
+        '    target_weight: 0.7',
+        '    holdings: ["VTI"]',
+        '  - name: International Equity',
+        '    target_weight: 0.3',
+        '    holdings: ["VXUS"]',
+      ].join('\n'),
+    );
+  await page.getByRole('button', { name: 'Validate & Preview' }).click();
+  await page.getByRole('button', { name: 'Create Account' }).click();
+
+  await expect(switcherPill).toContainText('IRA');
+  await expect(page.getByText('$2,500.00')).toBeVisible();
+  await expect(page.getByText(/Quotes: 2\/2/)).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+
+  await nav.getByRole('button', { name: 'History' }).click();
+  await expect(page.getByText('No purchases logged yet.')).toBeVisible();
+
+  await switcherPill.click();
+  await page
+    .getByRole('button', { name: /Brokerage/i })
+    .first()
+    .click();
+  await expect(switcherPill).toContainText('Brokerage');
+  await expect(page.getByText('+83 VTEB').first()).toBeVisible();
 
   expect(consoleErrors).toEqual([]);
   expect(pageErrors).toEqual([]);

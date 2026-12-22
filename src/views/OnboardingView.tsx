@@ -5,12 +5,13 @@ import type { PortfolioConfig } from '../domain/types.ts';
 import { isIosStandalone } from '../format.ts';
 
 interface OnboardingViewProps {
-  onImportYaml: (config: PortfolioConfig) => void;
+  onImportYaml: (config: PortfolioConfig, accountName: string) => void;
   onLoadDemo: () => void;
 }
 
 export function OnboardingView({ onImportYaml, onLoadDemo }: OnboardingViewProps) {
   const [showYaml, setShowYaml] = useState(false);
+  const [accountName, setAccountName] = useState('My Portfolio');
   const standalone = isIosStandalone();
 
   return (
@@ -55,11 +56,29 @@ export function OnboardingView({ onImportYaml, onLoadDemo }: OnboardingViewProps
           </div>
 
           {showYaml ? (
-            <YamlImportPanel
-              currentConfig={null}
-              confirmLabel="Import Portfolio"
-              onImport={onImportYaml}
-            />
+            <div className="space-y-3">
+              <div>
+                <label
+                  htmlFor="onboarding-account-name"
+                  className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300"
+                >
+                  Account Name
+                </label>
+                <input
+                  id="onboarding-account-name"
+                  type="text"
+                  value={accountName}
+                  onChange={(e) => setAccountName(e.target.value)}
+                  placeholder="e.g. Brokerage, Roth IRA"
+                  className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800"
+                />
+              </div>
+              <YamlImportPanel
+                currentConfig={null}
+                confirmLabel="Import Portfolio"
+                onImport={(config) => onImportYaml(config, accountName.trim() || 'My Portfolio')}
+              />
+            </div>
           ) : (
             <button
               type="button"

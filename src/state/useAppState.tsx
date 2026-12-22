@@ -8,11 +8,11 @@ import {
   type ReactNode,
 } from 'react';
 import { appReducer, type AppAction } from './reducer.ts';
-import { STORAGE_KEY, createDefaultState, type AppStateV1 } from './schema.ts';
+import { STORAGE_KEY, createDefaultState, type AppStateV2 } from './schema.ts';
 import { clearAppState, loadAppState, saveAppState, type LoadStateResult } from './storage.ts';
 
 interface AppStateContextValue {
-  state: AppStateV1;
+  state: AppStateV2;
   dispatch: (action: AppAction) => void;
   storageError: string | null;
   dismissStorageError: () => void;
@@ -31,14 +31,14 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   }
   const initialLoad = initialLoadRef.current;
 
-  const [state, setState] = useState<AppStateV1>(() =>
+  const [state, setState] = useState<AppStateV2>(() =>
     initialLoad.status === 'ok' ||
     initialLoad.status === 'empty' ||
     initialLoad.status === 'storage_unavailable'
       ? initialLoad.state
       : createDefaultState(),
   );
-  const stateRef = useRef<AppStateV1>(state);
+  const stateRef = useRef<AppStateV2>(state);
 
   const [storageError, setStorageError] = useState<string | null>(
     initialLoad.status === 'storage_unavailable' ? initialLoad.message : null,
@@ -52,6 +52,16 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       ? initialLoad
       : null,
   );
+
+  // Persist upgraded v2 schema immediately after migrating a v1 payload.
+  useEffect(() => {
+    if (initialLoad.status === 'ok' && initialLoad.migratedFromV1) {
+      const saveResult = saveAppState(stateRef.current);
+      if (!saveResult.ok) {
+        setStorageError(saveResult.error);
+      }
+    }
+  }, [initialLoad]);
 
   // Keep reducer pure (StrictMode-safe) while writing synchronously to localStorage on every action.
   const dispatch = useCallback((action: AppAction) => {

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { AccountSwitcherSheet } from './components/AccountSwitcherSheet.tsx';
 import { BottomNav } from './components/BottomNav.tsx';
 import { CorruptRecoveryView } from './components/CorruptRecoveryView.tsx';
 import { PriceOverrideSheet } from './components/PriceOverrideSheet.tsx';
@@ -11,7 +13,8 @@ import { FinnhubQuoteProvider } from './quotes/finnhubProvider.ts';
 import { MockQuoteProvider } from './quotes/mockProvider.ts';
 import { resolveEffectivePrices } from './quotes/resolvePrices.ts';
 import type { QuoteError } from './quotes/types.ts';
-import type { TabId } from './state/schema.ts';
+import { getActiveAccount, type TabId } from './state/schema.ts';
+import type { BackupPayloadV2 } from './state/storage.ts';
 import { useAppState } from './state/useAppState.tsx';
 import { GuidedBuyingView } from './views/GuidedBuyingView.tsx';
 import { HistoryView } from './views/HistoryView.tsx';
@@ -35,11 +38,15 @@ export function App() {
 
   const [activeTab, setActiveTab] = useState<TabId>('invest');
   const [overrideTicker, setOverrideTicker] = useState<string | null>(null);
+  const [showAccountSheet, setShowAccountSheet] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [quoteErrors, setQuoteErrors] = useState<QuoteError[]>([]);
   const abortRef = useRef<AbortController | null>(null);
 
-  const portfolio = state.portfolio;
+  const activeAccount = getActiveAccount(state);
+  const portfolio = activeAccount?.portfolio ?? null;
+  const activeSession = activeAccount?.activeSession ?? null;
+  const anyActiveSession = state.accounts.some((a) => a.activeSession !== null);
   const activeProvider = state.settings.quoteProvider;
 
   const effective = useMemo(() => {
@@ -104,37 +111,120 @@ export function App() {
     return () => abortRef.current?.abort();
   }, [activeProvider]);
 
+  const maybeRefreshForPortfolio = useCallback(
+    (targetPortfolio: PortfolioConfig, provider: 'finnhub' | 'mock') => {
+      const nextEffective = resolveEffectivePrices(
+        targetPortfolio,
+        state.quotes,
+        state.manualPrices,
+        provider,
+      );
+      if (
+        nextEffective.missingRequiredTickers.length > 0 &&
+        (provider === 'mock' || state.settings.finnhubApiKey.trim())
+      ) {
+        void refreshQuotes(targetPortfolio, provider);
+      }
+    },
+    [state.quotes, state.manualPrices, state.settings.finnhubApiKey, refreshQuotes],
+  );
+
   const handleLoadDemo = useCallback(async () => {
+    cancelRefresh();
     const provider = new MockQuoteProvider();
     const required = getRequiredTickers(DEMO_PORTFOLIO);
     const res = await provider.fetchQuotes(required);
     dispatch({ type: 'LOAD_DEMO', config: DEMO_PORTFOLIO, mockQuotes: res.quotes });
     setQuoteErrors([]);
     setActiveTab('invest');
-  }, [dispatch]);
+  }, [cancelRefresh, dispatch]);
 
   const handleImportPortfolio = useCallback(
-    (config: PortfolioConfig) => {
-      dispatch({ type: 'IMPORT_PORTFOLIO', config });
+    (config: PortfolioConfig, accountName?: string) => {
+      cancelRefresh();
+      dispatch({ type: 'IMPORT_PORTFOLIO', config, accountName });
       setQuoteErrors([]);
       setActiveTab('invest');
-      if (activeProvider === 'mock' || state.settings.finnhubApiKey.trim()) {
-        void refreshQuotes(config, activeProvider);
+      maybeRefreshForPortfolio(config, activeProvider);
+    },
+    [cancelRefresh, dispatch, activeProvider, maybeRefreshForPortfolio],
+  );
+
+  const handleSelectAccount = useCallback(
+    (accountId: string) => {
+      const target = state.accounts.find((a) => a.id === accountId);
+      if (!target || target.id === activeAccount?.id) return;
+      cancelRefresh();
+      setQuoteErrors([]);
+      dispatch({ type: 'SELECT_ACCOUNT', accountId });
+      maybeRefreshForPortfolio(target.portfolio, activeProvider);
+    },
+    [
+      state.accounts,
+      activeAccount?.id,
+      cancelRefresh,
+      dispatch,
+      activeProvider,
+      maybeRefreshForPortfolio,
+    ],
+  );
+
+  const handleAddYamlAccount = useCallback(
+    (name: string, config: PortfolioConfig) => {
+      cancelRefresh();
+      setQuoteErrors([]);
+      dispatch({ type: 'ADD_ACCOUNT', name, config });
+      setActiveTab('invest');
+      maybeRefreshForPortfolio(config, activeProvider);
+    },
+    [cancelRefresh, dispatch, activeProvider, maybeRefreshForPortfolio],
+  );
+
+  const handleAddDemoAccount = useCallback(
+    async (name: string) => {
+      cancelRefresh();
+      setQuoteErrors([]);
+      const mockQuotes =
+        activeProvider === 'mock'
+          ? (await new MockQuoteProvider().fetchQuotes(getRequiredTickers(DEMO_PORTFOLIO))).quotes
+          : undefined;
+      dispatch({ type: 'ADD_ACCOUNT', name, config: DEMO_PORTFOLIO, mockQuotes });
+      setActiveTab('invest');
+      if (activeProvider === 'finnhub' && state.settings.finnhubApiKey.trim()) {
+        void refreshQuotes(DEMO_PORTFOLIO, 'finnhub');
       }
     },
-    [dispatch, activeProvider, state.settings.finnhubApiKey, refreshQuotes],
+    [cancelRefresh, activeProvider, dispatch, state.settings.finnhubApiKey, refreshQuotes],
+  );
+
+  const handleRestoreBackup = useCallback(
+    (backup: BackupPayloadV2) => {
+      cancelRefresh();
+      setQuoteErrors([]);
+      dispatch({ type: 'RESTORE_BACKUP', backup });
+      setActiveTab('invest');
+      const restoredActive =
+        backup.accounts.find((a) => a.id === backup.activeAccountId) ?? backup.accounts[0];
+      if (
+        restoredActive &&
+        (backup.quoteProvider === 'mock' || state.settings.finnhubApiKey.trim())
+      ) {
+        void refreshQuotes(restoredActive.portfolio, backup.quoteProvider);
+      }
+    },
+    [cancelRefresh, dispatch, state.settings.finnhubApiKey, refreshQuotes],
   );
 
   if (loadIssue && (loadIssue.status === 'corrupt' || loadIssue.status === 'future_version')) {
     return <CorruptRecoveryView issue={loadIssue} onReset={resetFromCorruptState} />;
   }
 
-  if (!portfolio || !effective) {
+  if (!activeAccount || !portfolio || !effective) {
     return (
       <>
         <div aria-hidden="true" className="status-bar-shield" />
         <OnboardingView
-          onImportYaml={handleImportPortfolio}
+          onImportYaml={(config, accountName) => handleImportPortfolio(config, accountName)}
           onLoadDemo={() => void handleLoadDemo()}
         />
         <UpdatePromptToast suppressed={false} />
@@ -143,11 +233,40 @@ export function App() {
   }
 
   const goToSettings = () => setActiveTab('settings');
+  const otherAccountBuying = state.accounts.some(
+    (a) => a.id !== activeAccount.id && a.activeSession !== null,
+  );
 
   return (
     <div className="min-h-screen pb-24">
       <div aria-hidden="true" className="status-bar-shield" />
       <main className="mx-auto max-w-md px-4 pb-6 safe-top">
+        {/* Global Account Switcher & Provider Utility Bar */}
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            aria-label="Switch account"
+            onClick={() => setShowAccountSheet(true)}
+            className="inline-flex min-h-[38px] max-w-[220px] items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-sm transition-colors hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+          >
+            {(activeSession !== null || otherAccountBuying) && (
+              <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
+            )}
+            <span className="truncate">{activeAccount.name}</span>
+            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+          </button>
+
+          <span
+            className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+              activeProvider === 'mock'
+                ? 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+            }`}
+          >
+            {activeProvider === 'mock' ? 'Mock Quotes' : 'Finnhub Live'}
+          </span>
+        </div>
+
         {storageError && <StorageBanner message={storageError} onDismiss={dismissStorageError} />}
         {externalUpdateNotice && (
           <StorageBanner
@@ -157,9 +276,10 @@ export function App() {
         )}
 
         {activeTab === 'invest' &&
-          (state.activeSession ? (
+          (activeSession ? (
             <GuidedBuyingView
-              session={state.activeSession}
+              key={activeAccount.id}
+              session={activeSession}
               portfolio={portfolio}
               onMarkBought={(ticker) => dispatch({ type: 'MARK_BOUGHT', ticker })}
               onSkip={(ticker) => dispatch({ type: 'SKIP_STEP', ticker })}
@@ -170,6 +290,7 @@ export function App() {
             />
           ) : (
             <InvestView
+              key={activeAccount.id}
               portfolio={portfolio}
               quoteProvider={activeProvider}
               hasApiKey={state.settings.finnhubApiKey.trim().length > 0}
@@ -194,6 +315,7 @@ export function App() {
 
         {activeTab === 'portfolio' && (
           <PortfolioView
+            key={activeAccount.id}
             portfolio={portfolio}
             effective={effective}
             onOpenPriceOverride={(ticker) => setOverrideTicker(ticker)}
@@ -202,21 +324,30 @@ export function App() {
 
         {activeTab === 'holdings' && (
           <HoldingsView
+            key={activeAccount.id}
+            accountName={activeAccount.name}
             portfolio={portfolio}
-            lockedBySession={state.activeSession !== null}
+            lockedBySession={activeSession !== null}
             onUpdateShares={(ticker, shares) =>
-              dispatch({ type: 'UPDATE_HOLDING_SHARES', ticker, shares })
+              dispatch({
+                type: 'UPDATE_HOLDING_SHARES',
+                accountId: activeAccount.id,
+                ticker,
+                shares,
+              })
             }
-            onImportPortfolio={handleImportPortfolio}
+            onImportPortfolio={(config) => handleImportPortfolio(config)}
           />
         )}
 
-        {activeTab === 'history' && <HistoryView history={state.history} />}
+        {activeTab === 'history' && (
+          <HistoryView key={activeAccount.id} history={activeAccount.history} />
+        )}
 
         {activeTab === 'settings' && (
           <SettingsView
-            settings={state.settings}
-            hasActiveSession={state.activeSession !== null}
+            state={state}
+            hasAnyActiveSession={anyActiveSession}
             onSetQuoteProvider={(provider) => {
               cancelRefresh();
               dispatch({ type: 'SET_QUOTE_PROVIDER', provider });
@@ -225,6 +356,7 @@ export function App() {
             }}
             onSetApiKey={(apiKey) => dispatch({ type: 'SET_API_KEY', apiKey })}
             onDismissInstallBanner={() => dispatch({ type: 'DISMISS_INSTALL_BANNER' })}
+            onRestoreBackup={handleRestoreBackup}
             onLoadDemo={() => void handleLoadDemo()}
             onResetAll={() => {
               cancelRefresh();
@@ -239,13 +371,35 @@ export function App() {
       <BottomNav
         activeTab={activeTab}
         onSelect={setActiveTab}
-        hasActiveSession={state.activeSession !== null}
+        hasActiveSession={activeSession !== null}
       />
 
       <UpdatePromptToast
-        suppressed={state.activeSession !== null}
-        raised={activeTab === 'invest' && !state.activeSession}
+        suppressed={activeSession !== null}
+        raised={activeTab === 'invest' && !activeSession}
       />
+
+      {showAccountSheet && (
+        <AccountSwitcherSheet
+          accounts={state.accounts}
+          activeAccountId={activeAccount.id}
+          quotes={state.quotes}
+          manualPrices={state.manualPrices}
+          quoteProvider={activeProvider}
+          onSelect={handleSelectAccount}
+          onRename={(accountId, name) => dispatch({ type: 'RENAME_ACCOUNT', accountId, name })}
+          onDelete={(accountId) => {
+            if (accountId === activeAccount.id) {
+              cancelRefresh();
+              setQuoteErrors([]);
+            }
+            dispatch({ type: 'DELETE_ACCOUNT', accountId });
+          }}
+          onAddYamlAccount={handleAddYamlAccount}
+          onAddDemoAccount={(name) => void handleAddDemoAccount(name)}
+          onClose={() => setShowAccountSheet(false)}
+        />
+      )}
 
       {overrideTicker && (
         <PriceOverrideSheet

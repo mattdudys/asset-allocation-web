@@ -3,29 +3,45 @@ import type { PortfolioConfig } from '../domain/types.ts';
 import type { ManualPrice, Quote } from '../quotes/types.ts';
 import {
   CURRENT_SCHEMA_VERSION,
+  DEFAULT_ACCOUNT_NAME,
   MAX_HISTORY_ENTRIES,
   STORAGE_KEY,
   createDefaultState,
+  type Account,
   type AppSettings,
-  type AppStateV1,
+  type AppStateV2,
   type BuyingSession,
   type SessionStep,
   type TradeLogEntry,
 } from './schema.ts';
 
 export type LoadStateResult =
-  | { readonly status: 'ok'; readonly state: AppStateV1 }
-  | { readonly status: 'empty'; readonly state: AppStateV1 }
+  | { readonly status: 'ok'; readonly state: AppStateV2; readonly migratedFromV1?: boolean }
+  | { readonly status: 'empty'; readonly state: AppStateV2 }
   | { readonly status: 'future_version'; readonly schemaVersion: number }
   | { readonly status: 'corrupt'; readonly message: string; readonly redactedRaw: string }
   | {
       readonly status: 'storage_unavailable';
-      readonly state: AppStateV1;
+      readonly state: AppStateV2;
       readonly message: string;
     };
 
 export type SaveStateResult =
   { readonly ok: true } | { readonly ok: false; readonly error: string };
+
+export interface BackupPayloadV2 {
+  readonly app: 'asset-allocation-web';
+  readonly schemaVersion: 2;
+  readonly exportedAt: string;
+  readonly accounts: Account[];
+  readonly activeAccountId: string | null;
+  readonly manualPrices: Record<string, ManualPrice>;
+  readonly quoteProvider: 'finnhub' | 'mock';
+}
+
+export type BackupParseResult =
+  | { readonly ok: true; readonly backup: BackupPayloadV2 }
+  | { readonly ok: false; readonly error: string };
 
 function redactApiKey(raw: string): string {
   try {
@@ -190,6 +206,64 @@ function validateSettings(raw: unknown): AppSettings {
   };
 }
 
+function validateAccountsArray(
+  raw: unknown,
+):
+  | { readonly ok: true; readonly accounts: Account[] }
+  | { readonly ok: false; readonly error: string } {
+  if (!Array.isArray(raw)) {
+    return { ok: false, error: 'accounts must be an array.' };
+  }
+  const accounts: Account[] = [];
+  const seenIds = new Set<string>();
+  for (let i = 0; i < raw.length; i += 1) {
+    const item = raw[i];
+    if (!isRecord(item)) {
+      return { ok: false, error: `Account at index ${i} is not an object.` };
+    }
+    const id = typeof item.id === 'string' ? item.id.trim() : '';
+    if (!id) {
+      return { ok: false, error: `Account at index ${i} is missing a valid id.` };
+    }
+    if (seenIds.has(id)) {
+      return { ok: false, error: `Duplicate account id "${id}".` };
+    }
+    seenIds.add(id);
+
+    const name = typeof item.name === 'string' ? item.name.trim() : '';
+    if (!name) {
+      return { ok: false, error: `Account "${id}" must have a non-empty name.` };
+    }
+
+    if (!isRecord(item.portfolio)) {
+      return { ok: false, error: `Account "${name}" is missing a valid portfolio.` };
+    }
+    const portfolioErrors = validatePortfolioConfig(item.portfolio as unknown as PortfolioConfig);
+    if (portfolioErrors.length > 0) {
+      return { ok: false, error: `Account "${name}" failed validation: ${portfolioErrors[0]}` };
+    }
+
+    const activeSession = validateSession(item.activeSession);
+    const history = trimHistory(validateHistory(item.history), activeSession?.id ?? null);
+    accounts.push({
+      id,
+      name,
+      portfolio: item.portfolio as unknown as PortfolioConfig,
+      activeSession,
+      history,
+    });
+  }
+  return { ok: true, accounts };
+}
+
+function resolveActiveAccountId(rawActiveId: unknown, accounts: Account[]): string | null {
+  if (accounts.length === 0) return null;
+  if (typeof rawActiveId === 'string' && accounts.some((a) => a.id === rawActiveId)) {
+    return rawActiveId;
+  }
+  return accounts[0]?.id ?? null;
+}
+
 export function trimHistory(
   history: TradeLogEntry[],
   activeSessionId: string | null,
@@ -254,6 +328,47 @@ export function loadAppState(): LoadStateResult {
     return { status: 'future_version', schemaVersion: parsed.schemaVersion };
   }
 
+  if (parsed.schemaVersion === 1) {
+    let portfolio: PortfolioConfig | null = null;
+    if (parsed.portfolio !== null && parsed.portfolio !== undefined) {
+      const errors = validatePortfolioConfig(parsed.portfolio as PortfolioConfig);
+      if (errors.length > 0) {
+        return {
+          status: 'corrupt',
+          message: `Saved portfolio failed validation: ${errors[0]}`,
+          redactedRaw: redactApiKey(raw),
+        };
+      }
+      portfolio = parsed.portfolio as PortfolioConfig;
+    }
+
+    const accounts: Account[] = [];
+    if (portfolio !== null) {
+      const activeSession = validateSession(parsed.activeSession);
+      const history = trimHistory(validateHistory(parsed.history), activeSession?.id ?? null);
+      accounts.push({
+        id: 'account-default',
+        name: DEFAULT_ACCOUNT_NAME,
+        portfolio,
+        activeSession,
+        history,
+      });
+    }
+
+    return {
+      status: 'ok',
+      migratedFromV1: true,
+      state: {
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+        accounts,
+        activeAccountId: accounts[0]?.id ?? null,
+        quotes: validateQuotes(parsed.quotes),
+        manualPrices: validateManualPrices(parsed.manualPrices),
+        settings: validateSettings(parsed.settings),
+      },
+    };
+  }
+
   if (parsed.schemaVersion !== CURRENT_SCHEMA_VERSION) {
     return {
       status: 'corrupt',
@@ -262,44 +377,129 @@ export function loadAppState(): LoadStateResult {
     };
   }
 
-  let portfolio: PortfolioConfig | null = null;
-  if (parsed.portfolio !== null && parsed.portfolio !== undefined) {
-    const errors = validatePortfolioConfig(parsed.portfolio as PortfolioConfig);
-    if (errors.length > 0) {
-      return {
-        status: 'corrupt',
-        message: `Saved portfolio failed validation: ${errors[0]}`,
-        redactedRaw: redactApiKey(raw),
-      };
-    }
-    portfolio = parsed.portfolio as PortfolioConfig;
+  const accountsResult = validateAccountsArray(parsed.accounts);
+  if (!accountsResult.ok) {
+    return {
+      status: 'corrupt',
+      message: `Saved accounts failed validation: ${accountsResult.error}`,
+      redactedRaw: redactApiKey(raw),
+    };
   }
-
-  const activeSession = portfolio ? validateSession(parsed.activeSession) : null;
-  const history = trimHistory(validateHistory(parsed.history), activeSession?.id ?? null);
 
   return {
     status: 'ok',
     state: {
       schemaVersion: CURRENT_SCHEMA_VERSION,
-      portfolio,
+      accounts: accountsResult.accounts,
+      activeAccountId: resolveActiveAccountId(parsed.activeAccountId, accountsResult.accounts),
       quotes: validateQuotes(parsed.quotes),
       manualPrices: validateManualPrices(parsed.manualPrices),
-      activeSession,
-      history,
       settings: validateSettings(parsed.settings),
     },
   };
 }
 
-export function saveAppState(state: AppStateV1): SaveStateResult {
+export function serializeBackupJson(
+  state: AppStateV2,
+  nowIso: string = new Date().toISOString(),
+): string {
+  const payload: BackupPayloadV2 = {
+    app: 'asset-allocation-web',
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    exportedAt: nowIso,
+    accounts: state.accounts,
+    activeAccountId: state.activeAccountId,
+    manualPrices: state.manualPrices,
+    quoteProvider: state.settings.quoteProvider,
+  };
+  return JSON.stringify(payload, null, 2);
+}
+
+export function parseBackupJson(raw: string): BackupParseResult {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return { ok: false, error: 'Backup file is not valid JSON.' };
+  }
+
+  if (!isRecord(parsed) || typeof parsed.schemaVersion !== 'number') {
+    return { ok: false, error: 'Backup file is missing a valid schemaVersion.' };
+  }
+
+  if (parsed.schemaVersion === 1) {
+    if (!isRecord(parsed.portfolio)) {
+      return { ok: false, error: 'Backup file contains no portfolio to restore.' };
+    }
+    const portfolioErrors = validatePortfolioConfig(parsed.portfolio as unknown as PortfolioConfig);
+    if (portfolioErrors.length > 0) {
+      return { ok: false, error: `Invalid portfolio: ${portfolioErrors[0]}` };
+    }
+    const activeSession = validateSession(parsed.activeSession);
+    const history = trimHistory(validateHistory(parsed.history), activeSession?.id ?? null);
+    const account: Account = {
+      id: 'account-default',
+      name: DEFAULT_ACCOUNT_NAME,
+      portfolio: parsed.portfolio as unknown as PortfolioConfig,
+      activeSession,
+      history,
+    };
+    const settingsRaw = isRecord(parsed.settings) ? parsed.settings : undefined;
+    const quoteProvider = settingsRaw?.quoteProvider === 'mock' ? 'mock' : 'finnhub';
+    return {
+      ok: true,
+      backup: {
+        app: 'asset-allocation-web',
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+        exportedAt:
+          typeof parsed.exportedAt === 'string' ? parsed.exportedAt : new Date().toISOString(),
+        accounts: [account],
+        activeAccountId: account.id,
+        manualPrices: validateManualPrices(parsed.manualPrices),
+        quoteProvider,
+      },
+    };
+  }
+
+  if (parsed.schemaVersion !== CURRENT_SCHEMA_VERSION) {
+    return { ok: false, error: `Unsupported backup schema version: ${parsed.schemaVersion}.` };
+  }
+
+  const accountsResult = validateAccountsArray(parsed.accounts);
+  if (!accountsResult.ok) {
+    return { ok: false, error: accountsResult.error };
+  }
+  if (accountsResult.accounts.length === 0) {
+    return { ok: false, error: 'Backup file contains zero accounts.' };
+  }
+
+  const quoteProviderRaw =
+    parsed.quoteProvider ?? (isRecord(parsed.settings) ? parsed.settings.quoteProvider : undefined);
+  const quoteProvider = quoteProviderRaw === 'mock' ? 'mock' : 'finnhub';
+
+  return {
+    ok: true,
+    backup: {
+      app: 'asset-allocation-web',
+      schemaVersion: CURRENT_SCHEMA_VERSION,
+      exportedAt:
+        typeof parsed.exportedAt === 'string' ? parsed.exportedAt : new Date().toISOString(),
+      accounts: accountsResult.accounts,
+      activeAccountId: resolveActiveAccountId(parsed.activeAccountId, accountsResult.accounts),
+      manualPrices: validateManualPrices(parsed.manualPrices),
+      quoteProvider,
+    },
+  };
+}
+
+export function saveAppState(state: AppStateV2): SaveStateResult {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     return { ok: true };
   } catch (err) {
     const message =
       err instanceof Error && err.name === 'QuotaExceededError'
-        ? 'Storage quota exceeded. Export a YAML backup and clear old data.'
+        ? 'Storage quota exceeded. Export a backup and clear old data.'
         : 'Unable to save to browser storage.';
     return { ok: false, error: message };
   }

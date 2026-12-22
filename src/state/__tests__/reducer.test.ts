@@ -1,21 +1,48 @@
 import { describe, expect, it } from 'vitest';
 import { DEMO_PORTFOLIO } from '../../domain/demoPortfolio.ts';
 import { computeBuyPlan } from '../../domain/portfolio.ts';
+import type { PortfolioConfig } from '../../domain/types.ts';
 import { DEMO_MOCK_PRICES } from '../../quotes/mockProvider.ts';
 import { appReducer } from '../reducer.ts';
-import { createDefaultState, type AppStateV1 } from '../schema.ts';
+import { createDefaultState, getActiveAccount, type AppStateV2 } from '../schema.ts';
+import type { BackupPayloadV2 } from '../storage.ts';
 
-function readyDemoState(): AppStateV1 {
-  const planResult = computeBuyPlan(DEMO_PORTFOLIO, DEMO_MOCK_PRICES);
-  if (!planResult.ok) throw new Error(planResult.message);
+const IRA_PORTFOLIO: PortfolioConfig = {
+  cashValue: 2500,
+  cashTarget: 500,
+  holdings: { VTI: 10, VXUS: 10 },
+  assetClasses: [
+    { name: 'US Equity', targetWeight: 0.7, holdings: ['VTI'] },
+    { name: 'International Equity', targetWeight: 0.3, holdings: ['VXUS'] },
+  ],
+};
+
+const SIMPLE_VOO_PORTFOLIO: PortfolioConfig = {
+  cashValue: 1000,
+  cashTarget: 0,
+  holdings: { VOO: 5 },
+  assetClasses: [{ name: 'US Equity', targetWeight: 1.0, holdings: ['VOO'] }],
+};
+
+function readyDemoState(): AppStateV2 {
+  const base = createDefaultState();
   return {
-    ...createDefaultState(),
-    portfolio: DEMO_PORTFOLIO,
-    settings: { ...createDefaultState().settings, quoteProvider: 'mock' },
+    ...base,
+    accounts: [
+      {
+        id: 'acct-demo',
+        name: 'Demo Portfolio',
+        portfolio: DEMO_PORTFOLIO,
+        activeSession: null,
+        history: [],
+      },
+    ],
+    activeAccountId: 'acct-demo',
+    settings: { ...base.settings, quoteProvider: 'mock' },
   };
 }
 
-describe('appReducer Guided Buying lifecycle (Option B)', () => {
+describe('appReducer Guided Buying & Multi-Account lifecycle', () => {
   it('test_reducer_startMarkBoughtSkipSelectUndoAndFinishFlow', () => {
     const base = readyDemoState();
     const planResult = computeBuyPlan(DEMO_PORTFOLIO, DEMO_MOCK_PRICES);
@@ -29,7 +56,7 @@ describe('appReducer Guided Buying lifecycle (Option B)', () => {
       sessionId: 's1',
     });
     expect(appReducer(started, { type: 'START_SESSION', plan: planResult.plan })).toBe(started);
-    expect(started.activeSession?.steps.map((s) => s.ticker)).toEqual([
+    expect(getActiveAccount(started)?.activeSession?.steps.map((s) => s.ticker)).toEqual([
       'VTEB',
       'VYMI',
       'VSS',
@@ -43,21 +70,21 @@ describe('appReducer Guided Buying lifecycle (Option B)', () => {
       tradeLogId: 't1',
       nowIso: '2026-12-19T12:00:00Z',
     });
-    expect(afterBuy1.portfolio?.holdings.VTEB).toBe(400); // 317 + 83
-    expect(afterBuy1.portfolio?.cashValue).toBe(5854.15);
-    expect(afterBuy1.activeSession?.currentStepIndex).toBe(1);
-    expect(afterBuy1.history[0]?.cashDeducted).toBe(4145.85);
+    expect(getActiveAccount(afterBuy1)?.portfolio.holdings.VTEB).toBe(400); // 317 + 83
+    expect(getActiveAccount(afterBuy1)?.portfolio.cashValue).toBe(5854.15);
+    expect(getActiveAccount(afterBuy1)?.activeSession?.currentStepIndex).toBe(1);
+    expect(getActiveAccount(afterBuy1)?.history[0]?.cashDeducted).toBe(4145.85);
 
     // Double-tap idempotency on already-bought step.
     expect(appReducer(afterBuy1, { type: 'MARK_BOUGHT', ticker: 'VTEB' })).toBe(afterBuy1);
 
     // In-session UNDO_BUY restores exact shares, cashDeducted, and focuses VTEB.
     const undone = appReducer(afterBuy1, { type: 'UNDO_BUY', tradeLogId: 't1' });
-    expect(undone.portfolio?.holdings.VTEB).toBe(317);
-    expect(undone.portfolio?.cashValue).toBe(10000);
-    expect(undone.activeSession?.currentStepIndex).toBe(0);
-    expect(undone.activeSession?.steps[0]?.status).toBe('pending');
-    expect(undone.history[0]?.undone).toBe(true);
+    expect(getActiveAccount(undone)?.portfolio.holdings.VTEB).toBe(317);
+    expect(getActiveAccount(undone)?.portfolio.cashValue).toBe(10000);
+    expect(getActiveAccount(undone)?.activeSession?.currentStepIndex).toBe(0);
+    expect(getActiveAccount(undone)?.activeSession?.steps[0]?.status).toBe('pending');
+    expect(getActiveAccount(undone)?.history[0]?.undone).toBe(true);
 
     // Mid-session edits are blocked.
     expect(
@@ -72,13 +99,133 @@ describe('appReducer Guided Buying lifecycle (Option B)', () => {
 
     // FINISH_SESSION clears session but keeps confirmed buys; post-session UNDO_BUY is a no-op (Option B).
     const finished = appReducer(afterBuy1, { type: 'FINISH_SESSION' });
-    expect(finished.activeSession).toBeNull();
-    expect(finished.portfolio?.holdings.VTEB).toBe(400);
+    expect(getActiveAccount(finished)?.activeSession).toBeNull();
+    expect(getActiveAccount(finished)?.portfolio.holdings.VTEB).toBe(400);
     expect(appReducer(finished, { type: 'UNDO_BUY', tradeLogId: 't1' })).toBe(finished);
   });
 
+  it('test_reducer_addSelectRenameDeleteAccountsWithIsolatedSessionsAndHistory', () => {
+    const base = readyDemoState();
+    const demoPlan = computeBuyPlan(DEMO_PORTFOLIO, DEMO_MOCK_PRICES);
+    expect(demoPlan.ok).toBe(true);
+    if (!demoPlan.ok) return;
+
+    // Start a session & buy VTEB in Account 1 (Demo).
+    const boughtInDemo = appReducer(
+      appReducer(base, { type: 'START_SESSION', plan: demoPlan.plan, sessionId: 's-demo' }),
+      { type: 'MARK_BOUGHT', ticker: 'VTEB', tradeLogId: 't-demo', nowIso: '2026-12-22T00:00:00Z' },
+    );
+
+    // Add Account 2 (IRA) and verify active switch + strict isolation.
+    const withIra = appReducer(boughtInDemo, {
+      type: 'ADD_ACCOUNT',
+      accountId: 'acct-ira',
+      name: 'Roth IRA',
+      config: IRA_PORTFOLIO,
+    });
+    expect(withIra.accounts).toHaveLength(2);
+    expect(withIra.activeAccountId).toBe('acct-ira');
+    expect(getActiveAccount(withIra)?.activeSession).toBeNull();
+    expect(getActiveAccount(withIra)?.history).toEqual([]);
+
+    // Global provider switch is blocked while ANY account has an active session.
+    expect(appReducer(withIra, { type: 'SET_QUOTE_PROVIDER', provider: 'finnhub' })).toBe(withIra);
+
+    // Explicit accountId share update targets Account 2 even if we check Account 1 stays unchanged.
+    const updatedIraShares = appReducer(withIra, {
+      type: 'UPDATE_HOLDING_SHARES',
+      accountId: 'acct-ira',
+      ticker: 'VTI',
+      shares: 12,
+    });
+    expect(updatedIraShares.accounts[1]?.portfolio.holdings.VTI).toBe(12);
+    expect(updatedIraShares.accounts[0]?.portfolio.holdings.VTI).toBe(3);
+
+    // Rename Account 1 and verify switch back retains session and history.
+    const renamed = appReducer(updatedIraShares, {
+      type: 'RENAME_ACCOUNT',
+      accountId: 'acct-demo',
+      name: 'Brokerage',
+    });
+    const backToDemo = appReducer(renamed, { type: 'SELECT_ACCOUNT', accountId: 'acct-demo' });
+    expect(getActiveAccount(backToDemo)?.name).toBe('Brokerage');
+    expect(getActiveAccount(backToDemo)?.activeSession?.id).toBe('s-demo');
+    expect(getActiveAccount(backToDemo)?.history).toHaveLength(1);
+
+    // Delete active account falls back to remaining account.
+    const afterDelete = appReducer(backToDemo, { type: 'DELETE_ACCOUNT', accountId: 'acct-demo' });
+    expect(afterDelete.accounts).toHaveLength(1);
+    expect(afterDelete.activeAccountId).toBe('acct-ira');
+  });
+
+  it('test_reducer_importPortfolioPreservesManualPricesNeededByOtherAccount', () => {
+    const withTwoAccounts = appReducer(readyDemoState(), {
+      type: 'ADD_ACCOUNT',
+      accountId: 'acct-ira',
+      name: 'Roth IRA',
+      config: IRA_PORTFOLIO,
+    });
+    const withManualPrices: AppStateV2 = {
+      ...withTwoAccounts,
+      manualPrices: {
+        SUB: { price: 105, updatedAt: 1000 }, // only in Demo account
+        VXUS: { price: 62, updatedAt: 1000 }, // only in IRA account
+        ORPHAN: { price: 10, updatedAt: 1000 }, // in neither
+      },
+    };
+
+    // Replacing active account (IRA) with VOO-only removes VXUS and ORPHAN, keeps SUB for Demo!
+    const imported = appReducer(withManualPrices, {
+      type: 'IMPORT_PORTFOLIO',
+      config: SIMPLE_VOO_PORTFOLIO,
+    });
+
+    expect(imported.manualPrices.SUB?.price).toBe(105);
+    expect(imported.manualPrices.VXUS).toBeUndefined();
+    expect(imported.manualPrices.ORPHAN).toBeUndefined();
+  });
+
+  it('test_reducer_restoreBackupReplacesAccountsAndPreservesApiKey', () => {
+    const initial: AppStateV2 = {
+      ...readyDemoState(),
+      quotes: { VOO: { ticker: 'VOO', price: 542.3, fetchedAt: 1000, source: 'mock' } },
+      settings: {
+        quoteProvider: 'mock',
+        finnhubApiKey: 'preserve-me',
+        dismissedInstallBanner: true,
+      },
+    };
+    const backup: BackupPayloadV2 = {
+      app: 'asset-allocation-web',
+      schemaVersion: 2,
+      exportedAt: '2026-12-22T00:00:00Z',
+      accounts: [
+        {
+          id: 'acct-ira',
+          name: 'Roth IRA',
+          portfolio: IRA_PORTFOLIO,
+          activeSession: null,
+          history: [],
+        },
+      ],
+      activeAccountId: 'acct-ira',
+      manualPrices: { VXUS: { price: 64, updatedAt: 2000 } },
+      quoteProvider: 'finnhub',
+    };
+
+    const restored = appReducer(initial, { type: 'RESTORE_BACKUP', backup });
+
+    expect(restored.accounts).toHaveLength(1);
+    expect(restored.activeAccountId).toBe('acct-ira');
+    expect(restored.quotes).toEqual({});
+    expect(restored.manualPrices.VXUS?.price).toBe(64);
+    expect(restored.settings.quoteProvider).toBe('finnhub');
+    expect(restored.settings.finnhubApiKey).toBe('preserve-me');
+    expect(restored.settings.dismissedInstallBanner).toBe(true);
+  });
+
   it('test_reducer_setQuoteProviderClearsCachedQuotesAndPreservesManualPrices', () => {
-    const state: AppStateV1 = {
+    const state: AppStateV2 = {
       ...readyDemoState(),
       quotes: { VOO: { ticker: 'VOO', price: 542.3, fetchedAt: 1000, source: 'mock' } },
       manualPrices: { SUB: { price: 105, updatedAt: 1000 } },
