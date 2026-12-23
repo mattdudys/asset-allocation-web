@@ -320,3 +320,142 @@ test('dark mode visual check & iOS header/theme-color metadata', async ({ browse
   expect(pageErrors).toEqual([]);
   await context.close();
 });
+
+test('v1.3 visual allocation editor: build visually, relative weights, wrap/move, ticker reorder, held-share guard', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+    isMobile: true,
+    hasTouch: true,
+    colorScheme: 'light',
+  });
+  const page = await context.newPage();
+
+  const consoleErrors: string[] = [];
+  const pageErrors: string[] = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') consoleErrors.push(msg.text());
+  });
+  page.on('pageerror', (err) => {
+    pageErrors.push(err.message);
+  });
+
+  // 1. Load Demo Portfolio so MockQuoteProvider is active, then add "Roth IRA" via Build Visually.
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Load Demo Portfolio' }).click();
+  await expect(page.getByRole('heading', { name: 'Invest' })).toBeVisible();
+
+  const switcherPill = page.getByRole('button', { name: 'Switch account' });
+  await switcherPill.click();
+  await page.getByRole('button', { name: 'Add Account' }).click();
+  await page.locator('#new-account-name').fill('Roth IRA');
+  await page.getByRole('button', { name: 'Build Visually' }).click();
+
+  // Starter template picker.
+  await expect(page.getByRole('heading', { name: 'Build Visually' })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await page.screenshot({ path: 'test-results/screenshots/11-v13-templates-light.png' });
+
+  await page.getByRole('button', { name: /Equity \+ Cash Equivalent/i }).click();
+  await expect(page.getByRole('heading', { name: 'New Account' })).toBeVisible();
+  await expect(page.getByLabel('Equity weight percent')).toHaveValue('90');
+  await expect(page.getByLabel('Cash Equivalent weight percent')).toHaveValue('10');
+
+  // Set optional starting cash balance.
+  await page.locator('#editor-cash-balance').fill('5000');
+
+  // Drill into Equity -> verify 70% / 30% relative weights & 63.0% / 27.0% effective totals.
+  await page.getByRole('button', { name: /Equity.*90\.0% of total/i }).click();
+  await expect(page.getByLabel('US Equity weight percent')).toHaveValue('70');
+  await expect(page.getByLabel('International Equity weight percent')).toHaveValue('30');
+  await expect(page.getByText(/63\.0% of total/)).toBeVisible();
+  await expect(page.getByText(/27\.0% of total/)).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await page.screenshot({ path: 'test-results/screenshots/12-v13-editor-nested-light.png' });
+
+  // Save/Create account and verify quotes auto-refresh (3/3) + lossless YAML weights (0.63 / 0.27 / 0.1).
+  await page.getByRole('button', { name: 'Create' }).click();
+  await expect(switcherPill).toContainText('Roth IRA');
+  await expect(page.getByText('$5,000.00').first()).toBeVisible();
+  await expect(page.getByText(/Quotes: 3\/3/)).toBeVisible();
+
+  const nav = page.getByRole('navigation', { name: 'Primary navigation' });
+  await nav.getByRole('button', { name: 'Holdings' }).click();
+  await page.getByRole('button', { name: 'YAML Import / Export' }).click();
+  const createdYaml = await page.locator('textarea[readonly]').inputValue();
+  expect(createdYaml).toContain('target_weight: 0.63');
+  expect(createdYaml).toContain('target_weight: 0.27');
+  expect(createdYaml).toContain('target_weight: 0.1');
+
+  // 2. Switch back to Demo Portfolio (has held shares) -> Portfolio -> Edit.
+  await switcherPill.click();
+  await page
+    .getByRole('button', { name: /Demo Portfolio/i })
+    .first()
+    .click();
+  await nav.getByRole('button', { name: 'Portfolio' }).click();
+  await expect(page.getByRole('button', { name: 'Edit' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Edit' }).click();
+  await expect(page.getByRole('heading', { name: 'Edit Allocation' })).toBeVisible();
+
+  // Evenly allocate top-level (60/40 -> 50/50), then tweak & Normalize to 100%.
+  await page.getByRole('button', { name: 'Evenly allocate' }).click();
+  await expect(page.getByLabel('Equity weight percent')).toHaveValue('50');
+  await expect(page.getByLabel('Fixed Income weight percent')).toHaveValue('50');
+  await page.getByLabel('Equity weight percent').fill('75');
+  await expect(page.getByRole('button', { name: 'Normalize to 100%' })).toBeVisible();
+  await page.getByRole('button', { name: 'Normalize to 100%' }).click();
+  await expect(page.getByLabel('Equity weight percent')).toHaveValue('60');
+  await expect(page.getByLabel('Fixed Income weight percent')).toHaveValue('40');
+
+  // Wrap both top-level items into a new group, then ungroup back losslessly.
+  await page.getByRole('button', { name: 'Group items' }).click();
+  await page.getByRole('button', { name: 'Select Equity' }).click();
+  await page.getByRole('button', { name: 'Select Fixed Income' }).click();
+  await page.getByLabel('New group name').fill('Core');
+  await page.getByRole('button', { name: 'Wrap 2' }).click();
+  await expect(page.getByRole('button', { name: /Core.*100\.0% of total/i })).toBeVisible();
+
+  // Full Tree Preview modal -> jump to US Large Cap Blend leaf.
+  await page.getByRole('button', { name: 'Full Tree Preview' }).click();
+  await expect(page.getByRole('heading', { name: 'Full Tree Preview' })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await page.screenshot({ path: 'test-results/screenshots/13-v13-tree-preview-light.png' });
+  await page.getByRole('button', { name: /US Large Cap Blend/i }).click();
+
+  // Leaf detail: add secondary ticker, promote to #1 BUY, remove held VTI -> verify drop guard dialog.
+  await expect(page.getByLabel('Asset Class Name')).toHaveValue('US Large Cap Blend');
+  await page.getByLabel('Add ticker symbol').fill('SPY');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.getByText('SPY', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Make #1 BUY' }).last().click();
+  await expectNoHorizontalOverflow(page);
+  await page.screenshot({ path: 'test-results/screenshots/14-v13-leaf-tickers-light.png' });
+
+  // Remove held VTI (3 sh) and click Save -> must warn with held-share confirmation dialog.
+  await page.getByRole('button', { name: 'Remove VTI' }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('heading', { name: 'Remove held ticker(s)?' })).toBeVisible();
+  await expect(page.getByText(/VTI \(3 shares\)/)).toBeVisible();
+  await page.getByRole('button', { name: 'Save & Drop' }).click();
+
+  // Back on Portfolio -> verify SPY is now shown as #1 BUY in saved portfolio.
+  await expect(page.getByRole('heading', { name: 'Portfolio' })).toBeVisible();
+  await expect(page.getByText('SPY')).toBeVisible();
+
+  // 3. Verify Portfolio Edit button is disabled during an active buying session.
+  await nav.getByRole('button', { name: 'Invest' }).click();
+  await page.getByRole('button', { name: /Start Guided Buying/i }).click();
+  await expect(page.getByRole('heading', { name: 'Guided Buying' })).toBeVisible();
+  await nav.getByRole('button', { name: 'Portfolio' }).click();
+  await expect(page.getByRole('button', { name: 'Edit' })).toBeDisabled();
+  await expect(
+    page.getByText('Finish or cancel your active buying session before editing your allocation.'),
+  ).toBeVisible();
+
+  expect(consoleErrors).toEqual([]);
+  expect(pageErrors).toEqual([]);
+  await context.close();
+});

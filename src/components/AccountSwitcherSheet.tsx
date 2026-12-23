@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Check, ChevronLeft, FileCode2, Pencil, Play, Plus, Trash2, X } from 'lucide-react';
+import { Check, ChevronLeft, FileCode2, Layers, Pencil, Play, Plus, Trash2, X } from 'lucide-react';
 import { buildPortfolio } from '../domain/portfolio.ts';
 import type { PortfolioConfig } from '../domain/types.ts';
 import { formatCurrency } from '../format.ts';
@@ -20,6 +20,7 @@ interface AccountSwitcherSheetProps {
   onDelete: (accountId: string) => void;
   onAddYamlAccount: (name: string, config: PortfolioConfig) => void;
   onAddDemoAccount: (name: string) => void;
+  onBuildVisually: (name: string) => void;
   onClose: () => void;
 }
 
@@ -53,6 +54,7 @@ export function AccountSwitcherSheet({
   onDelete,
   onAddYamlAccount,
   onAddDemoAccount,
+  onBuildVisually,
   onClose,
 }: AccountSwitcherSheetProps) {
   const [mode, setMode] = useState<'list' | 'add'>('list');
@@ -263,6 +265,25 @@ export function AccountSwitcherSheet({
                 placeholder="e.g. Roth IRA, Wife's Brokerage"
                 className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800"
               />
+            </div>
+
+            <div className="space-y-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-3.5 dark:border-emerald-900/70 dark:bg-emerald-950/30">
+              <div className="flex items-start gap-2.5">
+                <Layers className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <div>
+                  <h3 className="text-sm font-semibold">Build Visually</h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
+                    Start from a template or blank layout with relative percentages per level.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onBuildVisually(newAccountName.trim() || defaultNewName)}
+                className="min-h-[44px] w-full rounded-xl bg-emerald-600 text-sm font-semibold text-white hover:bg-emerald-700"
+              >
+                Build Visually
+              </button>
             </div>
 
             <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/50 p-3.5 dark:border-slate-800 dark:bg-slate-950/40">

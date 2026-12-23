@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FileCode2, Play, ShieldCheck, Smartphone } from 'lucide-react';
+import { FileCode2, Layers, Play, ShieldCheck, Smartphone } from 'lucide-react';
 import { YamlImportPanel } from '../components/YamlImportPanel.tsx';
 import type { PortfolioConfig } from '../domain/types.ts';
 import { isIosStandalone } from '../format.ts';
@@ -7,9 +7,10 @@ import { isIosStandalone } from '../format.ts';
 interface OnboardingViewProps {
   onImportYaml: (config: PortfolioConfig, accountName: string) => void;
   onLoadDemo: () => void;
+  onBuildVisually: () => void;
 }
 
-export function OnboardingView({ onImportYaml, onLoadDemo }: OnboardingViewProps) {
+export function OnboardingView({ onImportYaml, onLoadDemo, onBuildVisually }: OnboardingViewProps) {
   const [showYaml, setShowYaml] = useState(false);
   const [accountName, setAccountName] = useState('My Portfolio');
   const standalone = isIosStandalone();
@@ -45,6 +46,27 @@ export function OnboardingView({ onImportYaml, onLoadDemo }: OnboardingViewProps
         <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-start gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
+              <Layers className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold">Build Visually</h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Start from a template or blank layout using relative percentages per level.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onBuildVisually}
+            className="min-h-[46px] w-full rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+          >
+            Build Visually
+          </button>
+        </div>
+
+        <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
               <FileCode2 className="h-5 w-5" />
             </div>
             <div>
@@ -105,7 +127,7 @@ export function OnboardingView({ onImportYaml, onLoadDemo }: OnboardingViewProps
           <button
             type="button"
             onClick={onLoadDemo}
-            className="min-h-[46px] w-full rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+            className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
           >
             Load Demo Portfolio
           </button>

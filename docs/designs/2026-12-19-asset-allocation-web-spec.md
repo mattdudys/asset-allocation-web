@@ -1074,3 +1074,44 @@ This addendum records the approved **v1.2 Multi-Account Support** architecture a
 4. **Backups (Per-Account YAML + All-Accounts JSON):**
    - **Per-account YAML:** Exports remain 100% compatible with Python `PortfolioLoader`, downloading as `<account-slug>-YYYY-MM-DD.yaml`.
    - **All-Accounts Backup (`.json`) in Settings:** 1-tap **Download Backup (.json)** exports `BackupPayloadV2` (`app`, `schemaVersion: 2`, `exportedAt`, `accounts`, `activeAccountId`, `manualPrices`, `quoteProvider`) — strictly excluding `finnhubApiKey` and cached `quotes`. **Restore Backup (.json)** validates the payload (also accepting migrated v1 JSON while ignoring any `finnhubApiKey`) and shows a confirmation dialog listing accounts before replacing local data.
+
+---
+
+## 14. v1.3 Visual Target-Weight & Allocation Editor Addendum (2026-12-23)
+
+This addendum records the approved **v1.3 Visual Target-Weight & Allocation Editor** while preserving all existing constraints (100% static GitHub Pages, iOS PWA `390×844` baseline, buy-only accumulation, `localStorage`-only `AppStateV2`, ETF-only, no personal data or API keys committed, and 100% round-trip compatibility with Python `PortfolioLoader` YAML).
+
+1. **Entry Points:**
+   - **`Portfolio` tab → top-right `Edit` button:** Launches edit mode for the active account's hierarchy, relative weights, and ticker preference order (available across `ok`, `missing`, and `zero` states; disabled with an amber guard banner while that account has an active buying session).
+   - **`AccountSwitcherSheet` → `+ Add Account` → Build Visually:** Launches create mode with starter templates or blank portfolio plus Account Name and optional starting Cash Balance / Cash Target.
+   - **`OnboardingView` → Build Visually:** Launches create mode directly during initial setup without requiring an existing YAML file.
+
+2. **Full-Screen Drill-Down Mobile UX (`390×844`):**
+   - Full-screen editor hides `BottomNav` and the global account-switcher bar while open, retaining `.status-bar-shield` and `.safe-top`.
+   - Sticky top bar provides `Cancel` (with `ConfirmDialog` discard guard when dirty), title (`Edit Allocation` / `New Account`), **Full Tree Preview** toggle, and primary `Save` / `Create Account` button.
+   - Breadcrumb drill-down (`Total › Equity › US Equity › Leaf Name`) edits one level's direct children at full width with a single 100% progress bar and remaining-% indicator; tapping a group drills into its children and tapping a leaf drills into its full-width Leaf & Tickers screen.
+   - **Full Tree Preview** modal renders the full indented hierarchy (relative %, effective % of total, ordered tickers, and validation error badges); tapping any node jumps straight to it in the editor.
+
+3. **Relative-per-Level Weight Model & Lossless YAML Conversion (`src/domain/allocationEditor.ts`):**
+   - Each `DraftNode` (`DraftLeafNode` / `DraftCompositeNode`) stores a stable `id`, `name`, and `relativeWeightPct` (`(0, 100]`, summing to `100%` within `LEVEL_WEIGHT_TOLERANCE_PCT = 0.05` at every level).
+   - Numeric `%` inputs (`inputMode="decimal"`, no sliders) display derived effective `% of total` alongside each row and pair with **Evenly allocate** and **Normalize to 100%** (Hamilton largest-remainder distribution to exact `100%`).
+   - `configToDraft` converts absolute leaf `targetWeight` values into nested relative percentages; `draftToAssetClasses` compiles back to absolute leaf `target_weight` values rounded to 6 decimal places (`roundWeight`), keeping `PortfolioConfig`, `investExcessCash()`, and Python YAML export 100% compatible (e.g., `90% Equity` × `70% US / 30% Intl` + `10% Cash Equivalent` → `0.63 / 0.27 / 0.1`).
+
+4. **Tree Reorganization & Ticker Preference Ordering:**
+   - **Wrap / Group existing items:** Multi-select mode (`Group items`) wraps 1+ siblings into a new parent group holding their combined weight and losslessly rescales wrapped children to `100%` (4-dp Hamilton distribution).
+   - **Move:** Per-node `⋯` menu (`NodeActionsSheet`) moves a node to any valid parent (excluding self and descendants) while leaving sibling weights untouched so the user can rebalance with 1-tap `Normalize to 100%` or `Evenly allocate`.
+   - **Ungroup / Flatten** (composites) splices children into the parent with scaled weights; **Convert to Group** (leaves) wraps a leaf's tickers into a 100% child leaf.
+   - Leaf editor manages preference-ordered tickers (`#1 BUY` badge, held-share count badge, `Make #1`, `↑` / `↓`, add, remove, and 1-tap `Move from "<Other Leaf>"` when reclassifying an existing ticker across leaves).
+
+5. **Starter Templates & Optional Cash (`src/domain/templates.ts`):**
+   - Create mode opens on a template picker: **3-Fund Portfolio (80/20)**, **2-Fund Global (70/30)**, **Equity + Cash Equivalent (90/10)**, and **Blank Portfolio**.
+   - Root `Total` level in create mode includes **Account Name** and an optional compact **Starting Cash Balance & Cash Target** (`No target` toggle, defaulting to `$0` / `null`) card.
+
+6. **Safety, State & Persistence:**
+   - Draft-only editing until Save/Create; `UPDATE_PORTFOLIO_STRUCTURE` in `src/state/reducer.ts` validates the compiled `PortfolioConfig`, blocks updates while the target account has an active buying session, and prunes unused `manualPrices` across accounts.
+   - Held shares (`shares > 0`) are preserved automatically when tickers move across leaves in the same draft; saving when any held ticker would be dropped triggers a destructive `ConfirmDialog` listing each dropped ticker and share count.
+   - Saving or creating an account automatically invokes `maybeRefreshForPortfolio` to fetch quotes for newly added required tickers.
+
+7. **Verification:**
+   - DAMP-over-DRY Vitest suites in `src/domain/__tests__/allocationEditor.test.ts` and `src/state/__tests__/reducer.test.ts`.
+   - Playwright mobile (`390×844`) E2E coverage in `e2e/mobile-flow.spec.ts` validating visual account creation, relative-to-YAML compilation, wrap/move/reorder flows, Full Tree Preview jump navigation, held-share drop guard, active-session lock, and screenshots under `test-results/screenshots/`.

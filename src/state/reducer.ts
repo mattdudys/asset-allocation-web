@@ -37,6 +37,11 @@ export type AppAction =
       accountId?: string;
     }
   | {
+      type: 'UPDATE_PORTFOLIO_STRUCTURE';
+      config: PortfolioConfig;
+      accountId?: string;
+    }
+  | {
       type: 'ADD_ACCOUNT';
       name: string;
       config: PortfolioConfig;
@@ -342,6 +347,25 @@ export function appReducer(state: AppStateV2, action: AppAction): AppStateV2 {
       }
       if (activeAccount.activeSession !== null) return state;
       const updatedState = updateAccount(state, activeAccount.id, (acct) => ({
+        ...acct,
+        portfolio: action.config,
+      }));
+      return {
+        ...updatedState,
+        manualPrices: pruneManualPricesAcrossAccounts(
+          updatedState.manualPrices,
+          updatedState.accounts,
+        ),
+      };
+    }
+
+    case 'UPDATE_PORTFOLIO_STRUCTURE': {
+      if (validatePortfolioConfig(action.config).length > 0) return state;
+      const targetAccount = action.accountId
+        ? state.accounts.find((a) => a.id === action.accountId)
+        : getActiveAccount(state);
+      if (!targetAccount || targetAccount.activeSession !== null) return state;
+      const updatedState = updateAccount(state, targetAccount.id, (acct) => ({
         ...acct,
         portfolio: action.config,
       }));

@@ -237,4 +237,80 @@ describe('appReducer Guided Buying & Multi-Account lifecycle', () => {
     expect(switched.quotes).toEqual({});
     expect(switched.manualPrices.SUB?.price).toBe(105);
   });
+
+  it('test_reducer_updatePortfolioStructurePrunesUnusedManualPricesAndRespectsLocks', () => {
+    const base: AppStateV2 = {
+      ...readyDemoState(),
+      accounts: [
+        {
+          id: 'acct-1',
+          name: 'Primary',
+          portfolio: IRA_PORTFOLIO, // VTI, VXUS
+          activeSession: null,
+          history: [],
+        },
+        {
+          id: 'acct-2',
+          name: 'Secondary',
+          portfolio: SIMPLE_VOO_PORTFOLIO, // VOO
+          activeSession: null,
+          history: [],
+        },
+      ],
+      activeAccountId: 'acct-1',
+      manualPrices: {
+        VTI: { price: 280, updatedAt: 1000 },
+        VXUS: { price: 65, updatedAt: 1000 },
+        VOO: { price: 540, updatedAt: 1000 },
+      },
+    };
+
+    const nextConfig: PortfolioConfig = {
+      cashValue: 2500,
+      cashTarget: 500,
+      holdings: { VTI: 10 },
+      assetClasses: [{ name: 'US Equity', targetWeight: 1.0, holdings: ['VTI'] }],
+    };
+
+    const updated = appReducer(base, {
+      type: 'UPDATE_PORTFOLIO_STRUCTURE',
+      accountId: 'acct-1',
+      config: nextConfig,
+    });
+    expect(getActiveAccount(updated)?.portfolio).toEqual(nextConfig);
+    // VXUS removed from all accounts -> pruned; VOO still in acct-2 -> preserved.
+    expect(updated.manualPrices.VXUS).toBeUndefined();
+    expect(updated.manualPrices.VTI?.price).toBe(280);
+    expect(updated.manualPrices.VOO?.price).toBe(540);
+
+    // Invalid config is ignored.
+    const invalidConfig: PortfolioConfig = {
+      ...nextConfig,
+      assetClasses: [{ name: 'Bad', targetWeight: 0.5, holdings: ['VTI'] }],
+    };
+    expect(
+      appReducer(updated, {
+        type: 'UPDATE_PORTFOLIO_STRUCTURE',
+        accountId: 'acct-1',
+        config: invalidConfig,
+      }),
+    ).toBe(updated);
+
+    // Blocked while target account has an active buying session.
+    const withSession: AppStateV2 = {
+      ...updated,
+      accounts: updated.accounts.map((a) =>
+        a.id === 'acct-1'
+          ? { ...a, activeSession: { id: 's1', currentStepIndex: 0, steps: [] } }
+          : a,
+      ),
+    };
+    expect(
+      appReducer(withSession, {
+        type: 'UPDATE_PORTFOLIO_STRUCTURE',
+        accountId: 'acct-1',
+        config: IRA_PORTFOLIO,
+      }),
+    ).toBe(withSession);
+  });
 });

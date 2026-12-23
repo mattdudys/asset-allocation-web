@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronRight, Pencil } from 'lucide-react';
 import { BandBar } from '../components/BandBar.tsx';
 import { buildPortfolio } from '../domain/portfolio.ts';
 import type { AssetClassSnapshot, PortfolioConfig } from '../domain/types.ts';
@@ -9,10 +9,18 @@ import type { EffectivePricesResult } from '../quotes/resolvePrices.ts';
 interface PortfolioViewProps {
   portfolio: PortfolioConfig;
   effective: EffectivePricesResult;
+  lockedBySession: boolean;
   onOpenPriceOverride: (ticker: string) => void;
+  onEditAllocation: () => void;
 }
 
-export function PortfolioView({ portfolio, effective, onOpenPriceOverride }: PortfolioViewProps) {
+export function PortfolioView({
+  portfolio,
+  effective,
+  lockedBySession,
+  onOpenPriceOverride,
+  onEditAllocation,
+}: PortfolioViewProps) {
   const [collapsedPaths, setCollapsedPaths] = useState<Set<string>>(() => new Set());
 
   const snapshotResult = useMemo(() => {
@@ -35,10 +43,33 @@ export function PortfolioView({ portfolio, effective, onOpenPriceOverride }: Por
     });
   };
 
+  const renderHeader = () => (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-2xl font-bold tracking-tight">Portfolio</h1>
+        <button
+          type="button"
+          onClick={onEditAllocation}
+          disabled={lockedBySession}
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 shadow-sm transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+        >
+          <Pencil className="h-3.5 w-3.5" />
+          Edit
+        </button>
+      </div>
+      {lockedBySession && (
+        <div className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>Finish or cancel your active buying session before editing your allocation.</span>
+        </div>
+      )}
+    </div>
+  );
+
   if (snapshotResult.status === 'missing') {
     return (
       <div className="space-y-4">
-        <h1 className="text-2xl font-bold tracking-tight">Portfolio</h1>
+        {renderHeader()}
         <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
           Missing quotes for {snapshotResult.missing.join(', ')}. Refresh quotes on Invest or tap a
           ticker below to set a manual price:
@@ -62,7 +93,7 @@ export function PortfolioView({ portfolio, effective, onOpenPriceOverride }: Por
   if (snapshotResult.status === 'zero') {
     return (
       <div className="space-y-4">
-        <h1 className="text-2xl font-bold tracking-tight">Portfolio</h1>
+        {renderHeader()}
         <div className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
           Add holdings or excess cash above your cash target to view allocation percentages and 5/25
           rebalance bands.
@@ -210,7 +241,7 @@ export function PortfolioView({ portfolio, effective, onOpenPriceOverride }: Por
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold tracking-tight">Portfolio</h1>
+      {renderHeader()}
 
       <section className="grid grid-cols-2 gap-2.5 tabular-nums">
         <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">

@@ -16,6 +16,7 @@ import type { QuoteError } from './quotes/types.ts';
 import { getActiveAccount, type TabId } from './state/schema.ts';
 import type { BackupPayloadV2 } from './state/storage.ts';
 import { useAppState } from './state/useAppState.tsx';
+import { AllocationEditorView } from './views/AllocationEditorView.tsx';
 import { GuidedBuyingView } from './views/GuidedBuyingView.tsx';
 import { HistoryView } from './views/HistoryView.tsx';
 import { HoldingsView } from './views/HoldingsView.tsx';
@@ -23,6 +24,10 @@ import { InvestView } from './views/InvestView.tsx';
 import { OnboardingView } from './views/OnboardingView.tsx';
 import { PortfolioView } from './views/PortfolioView.tsx';
 import { SettingsView } from './views/SettingsView.tsx';
+
+type EditorMode =
+  | { kind: 'edit'; accountId: string }
+  | { kind: 'create'; initialAccountName: string; fromOnboarding: boolean };
 
 export function App() {
   const {
@@ -39,6 +44,7 @@ export function App() {
   const [activeTab, setActiveTab] = useState<TabId>('invest');
   const [overrideTicker, setOverrideTicker] = useState<string | null>(null);
   const [showAccountSheet, setShowAccountSheet] = useState(false);
+  const [editorMode, setEditorMode] = useState<EditorMode | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [quoteErrors, setQuoteErrors] = useState<QuoteError[]>([]);
   const abortRef = useRef<AbortController | null>(null);
@@ -197,6 +203,29 @@ export function App() {
     [cancelRefresh, activeProvider, dispatch, state.settings.finnhubApiKey, refreshQuotes],
   );
 
+  const handleSaveAllocation = useCallback(
+    (accountId: string, config: PortfolioConfig) => {
+      cancelRefresh();
+      setQuoteErrors([]);
+      dispatch({ type: 'UPDATE_PORTFOLIO_STRUCTURE', accountId, config });
+      setEditorMode(null);
+      maybeRefreshForPortfolio(config, activeProvider);
+    },
+    [cancelRefresh, dispatch, activeProvider, maybeRefreshForPortfolio],
+  );
+
+  const handleCreateVisualAccount = useCallback(
+    (name: string, config: PortfolioConfig) => {
+      cancelRefresh();
+      setQuoteErrors([]);
+      dispatch({ type: 'ADD_ACCOUNT', name, config });
+      setEditorMode(null);
+      setActiveTab('invest');
+      maybeRefreshForPortfolio(config, activeProvider);
+    },
+    [cancelRefresh, dispatch, activeProvider, maybeRefreshForPortfolio],
+  );
+
   const handleRestoreBackup = useCallback(
     (backup: BackupPayloadV2) => {
       cancelRefresh();
@@ -219,6 +248,40 @@ export function App() {
     return <CorruptRecoveryView issue={loadIssue} onReset={resetFromCorruptState} />;
   }
 
+  if (editorMode) {
+    if (editorMode.kind === 'edit') {
+      const targetAccount = state.accounts.find((a) => a.id === editorMode.accountId);
+      if (targetAccount && targetAccount.activeSession === null) {
+        return (
+          <>
+            <div aria-hidden="true" className="status-bar-shield" />
+            <AllocationEditorView
+              mode="edit"
+              accountName={targetAccount.name}
+              initialConfig={targetAccount.portfolio}
+              onSave={(config) => handleSaveAllocation(targetAccount.id, config)}
+              onCancel={() => setEditorMode(null)}
+            />
+            <UpdatePromptToast suppressed={true} />
+          </>
+        );
+      }
+    } else {
+      return (
+        <>
+          <div aria-hidden="true" className="status-bar-shield" />
+          <AllocationEditorView
+            mode="create"
+            initialAccountName={editorMode.initialAccountName}
+            onCreateAccount={handleCreateVisualAccount}
+            onCancel={() => setEditorMode(null)}
+          />
+          <UpdatePromptToast suppressed={true} />
+        </>
+      );
+    }
+  }
+
   if (!activeAccount || !portfolio || !effective) {
     return (
       <>
@@ -226,6 +289,13 @@ export function App() {
         <OnboardingView
           onImportYaml={(config, accountName) => handleImportPortfolio(config, accountName)}
           onLoadDemo={() => void handleLoadDemo()}
+          onBuildVisually={() =>
+            setEditorMode({
+              kind: 'create',
+              initialAccountName: 'My Portfolio',
+              fromOnboarding: true,
+            })
+          }
         />
         <UpdatePromptToast suppressed={false} />
       </>
@@ -318,7 +388,9 @@ export function App() {
             key={activeAccount.id}
             portfolio={portfolio}
             effective={effective}
+            lockedBySession={activeSession !== null}
             onOpenPriceOverride={(ticker) => setOverrideTicker(ticker)}
+            onEditAllocation={() => setEditorMode({ kind: 'edit', accountId: activeAccount.id })}
           />
         )}
 
@@ -397,6 +469,10 @@ export function App() {
           }}
           onAddYamlAccount={handleAddYamlAccount}
           onAddDemoAccount={(name) => void handleAddDemoAccount(name)}
+          onBuildVisually={(name) => {
+            setShowAccountSheet(false);
+            setEditorMode({ kind: 'create', initialAccountName: name, fromOnboarding: false });
+          }}
           onClose={() => setShowAccountSheet(false)}
         />
       )}
