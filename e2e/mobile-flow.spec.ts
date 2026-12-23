@@ -7,6 +7,32 @@ async function expectNoHorizontalOverflow(page: Page) {
   expect(hasOverflow).toBe(false);
 }
 
+async function expectInputsPreventIosZoom(page: Page) {
+  const undersized = await page.evaluate(() => {
+    const selector =
+      "input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='hidden']), textarea, select";
+    return Array.from(document.querySelectorAll<HTMLElement>(selector))
+      .filter((el) => {
+        const style = getComputedStyle(el);
+        const rect = el.getBoundingClientRect();
+        return (
+          style.display !== 'none' &&
+          style.visibility !== 'hidden' &&
+          rect.width > 0 &&
+          rect.height > 0
+        );
+      })
+      .map((el) => ({
+        tag: el.tagName.toLowerCase(),
+        id: el.id,
+        ariaLabel: el.getAttribute('aria-label'),
+        fontSize: parseFloat(getComputedStyle(el).fontSize),
+      }))
+      .filter((item) => item.fontSize < 16);
+  });
+  expect(undersized).toEqual([]);
+}
+
 async function expectNavTabsFitViewport(page: Page) {
   const nav = page.getByRole('navigation', { name: 'Primary navigation' });
   await expect(nav).toBeVisible();
@@ -73,6 +99,8 @@ test('mobile full flow: demo portfolio, sticky CTA with 7 tickers, copy/buy/relo
   await expect(page.getByText('Add to Home Screen')).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await page.screenshot({ path: 'test-results/screenshots/01-onboarding-light.png' });
+  await page.getByRole('button', { name: 'Paste or Upload YAML' }).click();
+  await expectInputsPreventIosZoom(page);
 
   // 2. Load Demo Portfolio -> Invest tab (4 tickers)
   await page.getByRole('button', { name: 'Load Demo Portfolio' }).click();
@@ -96,6 +124,7 @@ test('mobile full flow: demo portfolio, sticky CTA with 7 tickers, copy/buy/relo
 
   // 3. Edit cash to $50,000 -> verify 7 tickers & sticky CTA still reachable without scrolling
   await page.getByRole('button', { name: 'Edit' }).click();
+  await expectInputsPreventIosZoom(page);
   await page.locator('#cash-input').fill('50000');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText(/Largest \$ first · 7 tickers/)).toBeVisible();
@@ -170,6 +199,7 @@ test('mobile full flow: demo portfolio, sticky CTA with 7 tickers, copy/buy/relo
   await expect(page.getByText('US Large Cap Blend')).toBeVisible();
 
   await page.getByRole('button', { name: '$542.30/sh' }).click();
+  await expectInputsPreventIosZoom(page);
   await page.getByLabel('Price ($)').fill('545');
   await page.getByLabel(/Note/i).fill('E2E override');
   await page.getByRole('button', { name: 'Save Override' }).click();
@@ -184,10 +214,12 @@ test('mobile full flow: demo portfolio, sticky CTA with 7 tickers, copy/buy/relo
   // 9. Holdings tab: inline share edit + YAML export reflects update
   await nav.getByRole('button', { name: 'Holdings' }).click();
   await expect(page.getByRole('heading', { name: 'Holdings' })).toBeVisible();
+  await expectInputsPreventIosZoom(page);
   const vooInput = page.getByLabel('VOO shares');
   await vooInput.fill('55');
   await vooInput.blur();
   await page.getByRole('button', { name: 'YAML Import / Export' }).click();
+  await expectInputsPreventIosZoom(page);
   const exportedYaml = await page.locator('textarea[readonly]').inputValue();
   expect(exportedYaml).toContain('VOO: 55');
   await expectNoHorizontalOverflow(page);
@@ -206,6 +238,7 @@ test('mobile full flow: demo portfolio, sticky CTA with 7 tickers, copy/buy/relo
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
   await expect(page.getByText('Quote Provider')).toBeVisible();
   await expect(page.getByLabel('Finnhub API key')).toBeVisible();
+  await expectInputsPreventIosZoom(page);
   await expect(page.getByText('Backup & Restore All Accounts')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Download Backup (.json)' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Restore Backup (.json)' })).toBeVisible();
@@ -222,12 +255,14 @@ test('mobile full flow: demo portfolio, sticky CTA with 7 tickers, copy/buy/relo
   await page.screenshot({ path: 'test-results/screenshots/10-account-switcher-light.png' });
 
   await page.getByRole('button', { name: 'Rename Demo Portfolio' }).click();
+  await expectInputsPreventIosZoom(page);
   await page.getByLabel('Account name').fill('Brokerage');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(switcherPill).toContainText('Brokerage');
   await expect(page.getByRole('dialog').getByText('Brokerage')).toBeVisible();
 
   await page.getByRole('button', { name: 'Add Account' }).click();
+  await expectInputsPreventIosZoom(page);
   await page.locator('#new-account-name').fill('IRA');
   await page
     .locator('textarea')
@@ -299,10 +334,12 @@ test('dark mode visual check & iOS header/theme-color metadata', async ({ browse
     .locator('meta[name="theme-color"][media="(prefers-color-scheme: dark)"]')
     .getAttribute('content');
   const bodyBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const bodyTouchAction = await page.evaluate(() => getComputedStyle(document.body).touchAction);
 
   expect(statusBarStyle).toBe('default');
   expect(darkThemeColor).toBe('#020617');
   expect(bodyBg).toBe('rgb(2, 6, 23)');
+  expect(bodyTouchAction).toBe('manipulation');
 
   await page.getByRole('button', { name: 'Load Demo Portfolio' }).click();
   await expect(page.getByRole('heading', { name: 'Invest' })).toBeVisible();
@@ -360,6 +397,7 @@ test('v1.3 visual allocation editor: build visually, relative weights, wrap/move
 
   await page.getByRole('button', { name: /Equity \+ Cash Equivalent/i }).click();
   await expect(page.getByRole('heading', { name: 'New Account' })).toBeVisible();
+  await expectInputsPreventIosZoom(page);
   await expect(page.getByLabel('Equity weight percent')).toHaveValue('90');
   await expect(page.getByLabel('Cash Equivalent weight percent')).toHaveValue('10');
 
@@ -412,6 +450,7 @@ test('v1.3 visual allocation editor: build visually, relative weights, wrap/move
 
   // Wrap both top-level items into a new group, then ungroup back losslessly.
   await page.getByRole('button', { name: 'Group items' }).click();
+  await expectInputsPreventIosZoom(page);
   await page.getByRole('button', { name: 'Select Equity' }).click();
   await page.getByRole('button', { name: 'Select Fixed Income' }).click();
   await page.getByLabel('New group name').fill('Core');
@@ -427,6 +466,7 @@ test('v1.3 visual allocation editor: build visually, relative weights, wrap/move
 
   // Leaf detail: add secondary ticker, promote to #1 BUY, remove held VTI -> verify drop guard dialog.
   await expect(page.getByLabel('Asset Class Name')).toHaveValue('US Large Cap Blend');
+  await expectInputsPreventIosZoom(page);
   await page.getByLabel('Add ticker symbol').fill('SPY');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.getByText('SPY', { exact: true })).toBeVisible();

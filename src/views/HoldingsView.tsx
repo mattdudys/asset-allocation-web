@@ -139,7 +139,7 @@ function ShareRow({
                 e.currentTarget.blur();
               }
             }}
-            className="min-h-[42px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-right text-sm font-semibold tabular-nums outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800"
+            className="min-h-[42px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-right text-base font-semibold tabular-nums outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800"
           />
         </div>
       </div>
@@ -242,7 +242,7 @@ export function HoldingsView({
               readOnly
               value={exportedYaml}
               rows={8}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 font-mono text-[11px] leading-relaxed dark:border-slate-700 dark:bg-slate-800"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 font-mono text-base leading-relaxed dark:border-slate-700 dark:bg-slate-800"
             />
             <div className="flex gap-2">
               <button

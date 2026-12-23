@@ -175,7 +175,7 @@ export function SettingsView({
             placeholder="Paste Finnhub API key"
             autoComplete="off"
             spellCheck={false}
-            className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-slate-50 pl-3 pr-11 font-mono text-xs outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800"
+            className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-slate-50 pl-3 pr-11 font-mono text-base outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800"
           />
           <button
             type="button"

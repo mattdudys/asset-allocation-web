@@ -551,7 +551,7 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                   setMetaError(null);
                 }}
                 placeholder="e.g. Roth IRA, Brokerage"
-                className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-sm font-medium outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800"
+                className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-base font-medium outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800"
               />
             </div>
 
@@ -573,7 +573,7 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                     setMetaError(null);
                   }}
                   placeholder="0"
-                  className="min-h-[42px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-sm font-semibold tabular-nums outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800"
+                  className="min-h-[42px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-base font-semibold tabular-nums outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800"
                 />
               </div>
 
@@ -606,7 +606,7 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                     setMetaError(null);
                   }}
                   placeholder={noCashTarget ? 'No reserve' : '0'}
-                  className="min-h-[42px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-sm font-semibold tabular-nums outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800"
+                  className="min-h-[42px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-base font-semibold tabular-nums outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800"
                 />
               </div>
             </div>
@@ -630,7 +630,7 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                   onChange={(e) =>
                     applyDraft(updateNodeName(draftNodes, activeLeaf.id, e.target.value))
                   }
-                  className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-sm font-semibold outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800"
+                  className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-base font-semibold outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800"
                 />
               </div>
 
@@ -767,7 +767,7 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                     placeholder="Add ticker (e.g. VTI)"
                     autoCapitalize="characters"
                     autoCorrect="off"
-                    className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3 text-sm font-semibold uppercase placeholder:normal-case outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800"
+                    className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3 text-base font-semibold uppercase placeholder:normal-case outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800"
                   />
                   <button
                     type="submit"
@@ -968,7 +968,7 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                     value={wrapGroupName}
                     onChange={(e) => setWrapGroupName(e.target.value)}
                     placeholder="New group name (e.g. Equity)"
-                    className="min-h-[42px] min-w-0 flex-1 rounded-xl border border-emerald-300 bg-white px-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-emerald-700 dark:bg-slate-900"
+                    className="min-h-[42px] min-w-0 flex-1 rounded-xl border border-emerald-300 bg-white px-3 text-base outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-emerald-700 dark:bg-slate-900"
                   />
                   <button
                     type="submit"
@@ -1132,7 +1132,7 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                       placeholder={
                         addingKind === 'leaf' ? 'e.g. Cash Equivalent' : 'e.g. Fixed Income'
                       }
-                      className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800"
+                      className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-base outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800"
                     />
                   </div>
 
@@ -1149,7 +1149,7 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                         placeholder="e.g. SGOV"
                         autoCapitalize="characters"
                         autoCorrect="off"
-                        className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-sm font-semibold uppercase placeholder:normal-case outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800"
+                        className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-base font-semibold uppercase placeholder:normal-case outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800"
                       />
                     </div>
                   )}

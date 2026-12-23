@@ -110,7 +110,7 @@ export function YamlImportPanel({
         placeholder={`cash_value: 5000.0\ncash_target: 2000.0\nholdings:\n  VOO: 20\nasset_classes:\n  - name: Equity\n    target_weight: 1.0\n    holdings: ["VOO"]`}
         rows={8}
         spellCheck={false}
-        className="w-full rounded-xl border border-slate-300 bg-slate-50 p-3 font-mono text-xs leading-relaxed outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900"
+        className="w-full rounded-xl border border-slate-300 bg-slate-50 p-3 font-mono text-base leading-relaxed outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900"
       />
 
       <button

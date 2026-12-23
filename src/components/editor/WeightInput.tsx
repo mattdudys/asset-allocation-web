@@ -65,7 +65,7 @@ export function WeightInput({ value, label, onChange, invalid = false }: WeightI
             e.currentTarget.blur();
           }
         }}
-        className={`min-h-[42px] w-full rounded-xl border bg-slate-50 pl-2.5 pr-6 text-right text-sm font-semibold tabular-nums outline-none focus:ring-2 dark:bg-slate-800 ${
+        className={`min-h-[42px] w-full rounded-xl border bg-slate-50 pl-2.5 pr-6 text-right text-base font-semibold tabular-nums outline-none focus:ring-2 dark:bg-slate-800 ${
           invalid
             ? 'border-rose-400 text-rose-700 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-700 dark:text-rose-300'
             : 'border-slate-300 text-slate-900 focus:border-emerald-500 focus:ring-emerald-500/20 dark:border-slate-700 dark:text-slate-100'

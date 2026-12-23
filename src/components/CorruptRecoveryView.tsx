@@ -55,7 +55,7 @@ export function CorruptRecoveryView({ issue, onReset }: CorruptRecoveryViewProps
           readOnly
           value={issue.redactedRaw}
           rows={7}
-          className="w-full rounded-xl border border-slate-300 bg-slate-50 p-2.5 font-mono text-[11px] dark:border-slate-700 dark:bg-slate-800"
+          className="w-full rounded-xl border border-slate-300 bg-slate-50 p-2.5 font-mono text-base dark:border-slate-700 dark:bg-slate-800"
         />
         <div className="flex flex-col gap-2">
           <button

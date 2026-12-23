@@ -126,7 +126,7 @@ export function AccountSwitcherSheet({
                         value={renameDraft}
                         onChange={(e) => setRenameDraft(e.target.value)}
                         autoFocus
-                        className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-medium outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-900"
+                        className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-base font-medium outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-900"
                       />
                       <div className="flex gap-2">
                         <button
@@ -263,7 +263,7 @@ export function AccountSwitcherSheet({
                 value={newAccountName}
                 onChange={(e) => setNewAccountName(e.target.value)}
                 placeholder="e.g. Roth IRA, Wife's Brokerage"
-                className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800"
+                className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 text-base outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800"
               />
             </div>
 

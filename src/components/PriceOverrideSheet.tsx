@@ -119,7 +119,7 @@ export function PriceOverrideSheet({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="e.g. Closing price from brokerage"
-              className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800"
+              className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 text-base outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800"
             />
           </div>
 
