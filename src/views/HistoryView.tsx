@@ -18,34 +18,45 @@ export function HistoryView({ history }: HistoryViewProps) {
         ) : (
           <>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Read-only buy log. To correct older sessions, update cash on Invest and share counts
+              Read-only trade log. To correct older sessions, update cash on Invest and share counts
               on Holdings.
             </p>
             <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
-              {history.map((entry) => (
-                <div
-                  key={entry.id}
-                  className={`flex items-center justify-between px-4 py-3 text-sm ${
-                    entry.undone ? 'opacity-55' : ''
-                  }`}
-                >
-                  <div>
-                    <p
-                      className={`font-semibold tabular-nums ${entry.undone ? 'line-through' : ''}`}
-                    >
-                      +{formatShares(entry.shares)} {entry.ticker}
-                    </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      {formatShortDate(entry.date)}
-                    </p>
+              {history.map((entry) => {
+                const isSell = entry.side === 'sell';
+                return (
+                  <div
+                    key={entry.id}
+                    className={`flex items-center justify-between px-4 py-3 text-sm ${
+                      entry.undone ? 'opacity-55' : ''
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center gap-1.5">
+                        <p
+                          className={`font-semibold tabular-nums ${entry.undone ? 'line-through' : ''}`}
+                        >
+                          {isSell ? '-' : '+'}
+                          {formatShares(entry.shares)} {entry.ticker}
+                        </p>
+                        {isSell && (
+                          <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 dark:bg-rose-950 dark:text-rose-300">
+                            Sell
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {formatShortDate(entry.date)}
+                      </p>
+                    </div>
+                    {entry.undone && (
+                      <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-[10px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                        Undone
+                      </span>
+                    )}
                   </div>
-                  {entry.undone && (
-                    <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-[10px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                      Undone
-                    </span>
-                  )}
-                </div>
-              ))}
+                );
+              })}
             </div>
           </>
         )}

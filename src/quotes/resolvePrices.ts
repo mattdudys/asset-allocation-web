@@ -38,7 +38,7 @@ export function resolveEffectivePrices(
     if (manual && Number.isFinite(manual.price) && manual.price > 0) {
       prices[ticker] = manual.price;
       sources[ticker] = 'manual';
-      if (now - manual.updatedAt > MANUAL_PRICE_HINT_MS) {
+      if (!manual.fixed && now - manual.updatedAt > MANUAL_PRICE_HINT_MS) {
         staleManualTickers.push(ticker);
       }
       continue;

@@ -4,7 +4,7 @@ import { parseNonNegativeDecimal } from '../domain/parseNumeric.ts';
 import { computeBuyPlan } from '../domain/portfolio.ts';
 import { getRequiredTickers } from '../domain/requiredTickers.ts';
 import { flattenAssetClassSnapshots } from '../domain/snapshot.ts';
-import type { BuyPlan, PortfolioConfig } from '../domain/types.ts';
+import { hasAnySellableLeaf, type BuyPlan, type PortfolioConfig } from '../domain/types.ts';
 import {
   formatClockTime,
   formatCurrency,
@@ -52,14 +52,29 @@ export function InvestView({
   const [noTarget, setNoTarget] = useState(false);
   const [cashError, setCashError] = useState<string | null>(null);
   const [showBeforeAfter, setShowBeforeAfter] = useState(false);
+  const [rebalanceEnabled, setRebalanceEnabled] = useState(false);
 
   const requiredTickers = useMemo(() => getRequiredTickers(portfolio), [portfolio]);
   const quotedCount = requiredTickers.length - effective.missingRequiredTickers.length;
+  const hasSellable = useMemo(
+    () => hasAnySellableLeaf(portfolio.assetClasses),
+    [portfolio.assetClasses],
+  );
 
   const planResult = useMemo(
-    () => computeBuyPlan(portfolio, effective.prices),
-    [portfolio, effective.prices],
+    () =>
+      computeBuyPlan(portfolio, effective.prices, {
+        rebalance: hasSellable && rebalanceEnabled,
+      }),
+    [portfolio, effective.prices, hasSellable, rebalanceEnabled],
   );
+
+  const overweightSellableLeaves = useMemo(() => {
+    if (!planResult.ok) return [];
+    return flattenAssetClassSnapshots(planResult.plan.beforeSnapshot.root).filter(
+      (n) => !n.isComposite && n.allowSell && n.overweight,
+    );
+  }, [planResult]);
 
   const excessCash =
     portfolio.cashTarget === null
@@ -103,10 +118,16 @@ export function InvestView({
     setCashError(null);
   };
 
-  const canStart =
-    planResult.ok && planResult.plan.orders.length > 0 && !isRefreshing && excessCash > 0;
-  const showStickyCta =
-    !editingCash && planResult.ok && planResult.plan.orders.length > 0 && excessCash > 0;
+  const hasOrders = planResult.ok && planResult.plan.orders.length > 0;
+  const hasSellOrders = planResult.ok && planResult.plan.orders.some((o) => o.side === 'sell');
+  const sellOrderCount = planResult.ok
+    ? planResult.plan.orders.filter((o) => o.side === 'sell').length
+    : 0;
+  const buyOrderCount = planResult.ok
+    ? planResult.plan.orders.filter((o) => o.side === 'buy').length
+    : 0;
+  const canStart = hasOrders && !isRefreshing;
+  const showStickyCta = !editingCash && hasOrders;
 
   const beforeLeaves = planResult.ok
     ? flattenAssetClassSnapshots(planResult.plan.beforeSnapshot.root).filter((n) => !n.isComposite)
@@ -286,6 +307,11 @@ export function InvestView({
               Quotes stale (&gt;15 min) — refresh before buying
             </p>
           )}
+          {effective.staleManualTickers.length > 0 && (
+            <p className="mt-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+              Manual price &gt;7d old: {effective.staleManualTickers.join(', ')}
+            </p>
+          )}
           {marketClosedHint && effective.oldestMarketTimestamp !== null && (
             <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
               Last trade {formatShortDate(effective.oldestMarketTimestamp)}
@@ -384,66 +410,145 @@ export function InvestView({
         </section>
       )}
 
-      {/* Buy Plan Preview */}
+      {/* Rebalance Toggle Card (only shown when at least one leaf allows selling) */}
+      {hasSellable && (
+        <section className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <label
+            htmlFor="rebalance-toggle"
+            className="flex cursor-pointer items-start justify-between gap-3"
+          >
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">
+                Rebalance (sell eligible)
+              </span>
+              <span className="block text-xs text-slate-500 dark:text-slate-400">
+                Trim overweight sellable asset classes back to target to fund underweight buys.
+              </span>
+            </span>
+            <input
+              id="rebalance-toggle"
+              type="checkbox"
+              checked={rebalanceEnabled}
+              onChange={(e) => setRebalanceEnabled(e.target.checked)}
+              className="mt-0.5 h-5 w-5 shrink-0 rounded border-slate-300 accent-violet-600"
+            />
+          </label>
+          {overweightSellableLeaves.length > 0 && !rebalanceEnabled && (
+            <div className="space-y-1 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
+              {overweightSellableLeaves.map((leaf) => (
+                <p key={leaf.path.join('/')}>
+                  {leaf.name} is over its 5/25 band ({formatPercent(leaf.actualWeight)} vs{' '}
+                  {formatPercent(leaf.targetWeight)}) — turn on Rebalance to trim &amp; invest.
+                </p>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Plan Preview */}
       {planResult.ok && (
         <section className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-              Buy Plan Preview
+              {hasSellOrders ? 'Rebalance Plan Preview' : 'Buy Plan Preview'}
             </h2>
             {planResult.plan.orders.length > 0 && (
               <span className="text-xs text-slate-500 dark:text-slate-400">
-                Largest $ first · {planResult.plan.orders.length} ticker
-                {planResult.plan.orders.length === 1 ? '' : 's'}
+                {hasSellOrders
+                  ? `Sells first · ${planResult.plan.orders.length} step${planResult.plan.orders.length === 1 ? '' : 's'}`
+                  : `Largest $ first · ${planResult.plan.orders.length} ticker${planResult.plan.orders.length === 1 ? '' : 's'}`}
               </span>
             )}
           </div>
 
-          {excessCash <= 0 ? (
+          {planResult.plan.orders.length === 0 ? (
             <div className="rounded-2xl border border-slate-200 bg-white p-5 text-center text-sm text-slate-600 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-              No excess cash to invest right now. Cash is at or below your target buffer.
-            </div>
-          ) : planResult.plan.orders.length === 0 ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 text-center text-sm text-slate-600 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-              Excess cash ({formatCurrency(excessCash)}) is below the price of 1 share of the most
-              underweight holding.
+              {hasSellable && rebalanceEnabled && excessCash <= 0
+                ? 'No rebalance trades needed right now. Sellable asset classes are at or below target (or overweight amount is below 1 share of an underweight holding).'
+                : excessCash <= 0
+                  ? 'No excess cash to invest right now. Cash is at or below your target buffer.'
+                  : `Excess cash (${formatCurrency(excessCash)}) is below the price of 1 share of the most underweight holding.`}
             </div>
           ) : (
             <>
               <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
-                {planResult.plan.orders.map((order) => (
-                  <div key={order.ticker} className="flex items-center justify-between px-4 py-3.5">
-                    <div className="min-w-0">
-                      <div className="flex items-baseline gap-2">
-                        <span className="text-base font-bold tracking-tight">{order.ticker}</span>
-                        <span className="truncate text-xs text-slate-500 dark:text-slate-400">
-                          {order.leafAssetClassName}
-                        </span>
+                {planResult.plan.orders.map((order) => {
+                  const isSell = order.side === 'sell';
+                  return (
+                    <div
+                      key={`${order.side}-${order.ticker}`}
+                      className="flex items-center justify-between px-4 py-3.5"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-base font-bold tracking-tight">{order.ticker}</span>
+                          {isSell ? (
+                            <span className="shrink-0 rounded bg-rose-100 px-1.5 py-0.5 text-[9px] font-bold text-rose-800 dark:bg-rose-950 dark:text-rose-300">
+                              SELL
+                            </span>
+                          ) : (
+                            hasSellOrders && (
+                              <span className="shrink-0 rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                                BUY
+                              </span>
+                            )
+                          )}
+                          <span className="truncate text-xs text-slate-500 dark:text-slate-400">
+                            {order.leafAssetClassName}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                          ~{formatCurrency(order.unitPrice)}/sh ·{' '}
+                          {formatShares(order.currentShares)} →{' '}
+                          {formatShares(order.targetSharesAfter)}
+                        </p>
                       </div>
-                      <p className="mt-0.5 text-xs tabular-nums text-slate-500 dark:text-slate-400">
-                        ~{formatCurrency(order.unitPrice)}/sh · {formatShares(order.currentShares)}{' '}
-                        → {formatShares(order.targetSharesAfter)}
-                      </p>
+                      <div className="shrink-0 pl-3 text-right tabular-nums">
+                        <p
+                          className={`text-base font-bold ${
+                            isSell
+                              ? 'text-rose-600 dark:text-rose-400'
+                              : 'text-emerald-600 dark:text-emerald-400'
+                          }`}
+                        >
+                          {isSell ? `- ${order.shares}` : `× ${order.shares}`}
+                        </p>
+                        <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                          {isSell
+                            ? `~+${formatCurrency(order.estimatedAmount)}`
+                            : `~${formatCurrency(order.estimatedAmount)}`}
+                        </p>
+                      </div>
                     </div>
-                    <div className="shrink-0 pl-3 text-right tabular-nums">
-                      <p className="text-base font-bold text-emerald-600 dark:text-emerald-400">
-                        × {order.shares}
-                      </p>
-                      <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                        ~{formatCurrency(order.estimatedAmount)}
-                      </p>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               <div className="flex items-center justify-between rounded-xl bg-slate-100 px-4 py-2.5 text-xs tabular-nums dark:bg-slate-900">
-                <div>
-                  <span className="text-slate-500 dark:text-slate-400">Total est: </span>
-                  <strong className="text-slate-900 dark:text-slate-100">
-                    {formatCurrency(planResult.plan.totalEstimatedSpend)}
-                  </strong>
-                </div>
+                {planResult.plan.totalEstimatedSellProceeds > 0 ? (
+                  <div className="space-y-0.5">
+                    <div>
+                      <span className="text-slate-500 dark:text-slate-400">Est. sells: </span>
+                      <strong className="text-rose-700 dark:text-rose-300">
+                        +{formatCurrency(planResult.plan.totalEstimatedSellProceeds)}
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 dark:text-slate-400">Est. buys: </span>
+                      <strong className="text-slate-900 dark:text-slate-100">
+                        {formatCurrency(planResult.plan.totalEstimatedSpend)}
+                      </strong>
+                    </div>
+                  </div>
+                ) : (
+                  <div>
+                    <span className="text-slate-500 dark:text-slate-400">Total est: </span>
+                    <strong className="text-slate-900 dark:text-slate-100">
+                      {formatCurrency(planResult.plan.totalEstimatedSpend)}
+                    </strong>
+                  </div>
+                )}
                 <div className="text-right">
                   <span className="text-slate-500 dark:text-slate-400">Leftover: </span>
                   <strong className="text-slate-900 dark:text-slate-100">
@@ -531,11 +636,13 @@ export function InvestView({
               onClick={() => onStartSession(planResult.plan)}
               className="flex min-h-[52px] w-full items-center justify-between rounded-2xl bg-emerald-600 px-5 text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:opacity-40"
             >
-              <span className="text-base font-bold">Start Guided Buying</span>
+              <span className="text-base font-bold">
+                {hasSellOrders ? 'Start Guided Rebalance' : 'Start Guided Buying'}
+              </span>
               <span className="text-xs font-semibold tabular-nums text-emerald-100">
-                {planResult.plan.orders.length} ticker
-                {planResult.plan.orders.length === 1 ? '' : 's'} · ~
-                {formatCurrency(planResult.plan.totalEstimatedSpend)}
+                {hasSellOrders
+                  ? `${sellOrderCount} sell · ${buyOrderCount} buy · ~${formatCurrency(planResult.plan.totalEstimatedSpend)}`
+                  : `${planResult.plan.orders.length} ticker${planResult.plan.orders.length === 1 ? '' : 's'} · ~${formatCurrency(planResult.plan.totalEstimatedSpend)}`}
               </span>
             </button>
           </div>

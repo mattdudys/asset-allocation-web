@@ -186,11 +186,27 @@ export function parsePortfolioYaml(yamlString: string): YamlParseResult {
           });
           continue;
         }
+        if ('allow_sell' in record) {
+          errors.push({
+            message: `Composite asset class "${name}" cannot specify "allow_sell" (set on leaf asset classes).`,
+          });
+          continue;
+        }
         result.push({
           name,
           assetClasses: parseAssetClasses(record.asset_classes, [...path, name]),
         });
       } else {
+        let allowSell = false;
+        if ('allow_sell' in record && record.allow_sell !== undefined) {
+          if (typeof record.allow_sell !== 'boolean') {
+            errors.push({
+              message: `Leaf asset class "${name}" "allow_sell" must be a boolean.`,
+            });
+            continue;
+          }
+          allowSell = record.allow_sell;
+        }
         const rawWeight = record.target_weight;
         if (!isFiniteNumber(rawWeight)) {
           errors.push({
@@ -219,7 +235,12 @@ export function parsePortfolioYaml(yamlString: string): YamlParseResult {
           }
           tickers.push(normalized);
         }
-        result.push({ name, targetWeight: rawWeight, holdings: tickers });
+        result.push({
+          name,
+          targetWeight: rawWeight,
+          holdings: tickers,
+          ...(allowSell ? { allowSell: true } : {}),
+        });
       }
     }
     return result;
@@ -274,6 +295,7 @@ interface SerializedLeaf {
   name: string;
   target_weight: number;
   holdings: string[];
+  allow_sell?: boolean;
 }
 
 interface SerializedComposite {
@@ -293,6 +315,7 @@ function serializeNodes(nodes: AssetClassConfig[]): Array<SerializedLeaf | Seria
       name: node.name,
       target_weight: node.targetWeight,
       holdings: [...node.holdings],
+      ...(node.allowSell ? { allow_sell: true } : {}),
     };
   });
 }

@@ -313,4 +313,88 @@ describe('appReducer Guided Buying & Multi-Account lifecycle', () => {
       }),
     ).toBe(withSession);
   });
+
+  it('test_reducer_rebalanceSellAndBuySessionLifecycleAndUndo', () => {
+    const config: PortfolioConfig = {
+      cashValue: 0,
+      cashTarget: 0,
+      holdings: { VTI: 300, VUSXX: 16_000 },
+      assetClasses: [
+        { name: 'Equity', targetWeight: 0.9, holdings: ['VTI'] },
+        { name: 'Money Market', targetWeight: 0.1, holdings: ['VUSXX'], allowSell: true },
+      ],
+    };
+    const prices = { VTI: 280, VUSXX: 1 };
+    const planResult = computeBuyPlan(config, prices, { rebalance: true });
+    expect(planResult.ok).toBe(true);
+    if (!planResult.ok) return;
+
+    const base: AppStateV2 = {
+      ...createDefaultState(),
+      accounts: [
+        { id: 'acct-rebal', name: 'Taxable', portfolio: config, activeSession: null, history: [] },
+      ],
+      activeAccountId: 'acct-rebal',
+    };
+
+    const started = appReducer(base, {
+      type: 'START_SESSION',
+      plan: planResult.plan,
+      sessionId: 'rebal-1',
+    });
+    const steps = getActiveAccount(started)?.activeSession?.steps ?? [];
+    expect(steps.map((s) => ({ side: s.side, ticker: s.ticker, shares: s.plannedShares }))).toEqual(
+      [
+        { side: 'sell', ticker: 'VUSXX', shares: 5_880 },
+        { side: 'buy', ticker: 'VTI', shares: 21 },
+      ],
+    );
+
+    const afterSell = appReducer(started, {
+      type: 'MARK_BOUGHT',
+      ticker: 'VUSXX',
+      tradeLogId: 'log-sell-1',
+      nowIso: '2026-12-24T12:00:00Z',
+    });
+    expect(getActiveAccount(afterSell)?.portfolio.holdings.VUSXX).toBe(10_120);
+    expect(getActiveAccount(afterSell)?.portfolio.cashValue).toBe(5_880);
+    expect(getActiveAccount(afterSell)?.history[0]).toMatchObject({
+      id: 'log-sell-1',
+      side: 'sell',
+      ticker: 'VUSXX',
+      shares: 5_880,
+      cashDeducted: 0,
+      cashProceeds: 5_880,
+    });
+    expect(getActiveAccount(afterSell)?.activeSession?.currentStepIndex).toBe(1);
+
+    const afterUndoSell = appReducer(afterSell, { type: 'UNDO_BUY', tradeLogId: 'log-sell-1' });
+    expect(getActiveAccount(afterUndoSell)?.portfolio.holdings.VUSXX).toBe(16_000);
+    expect(getActiveAccount(afterUndoSell)?.portfolio.cashValue).toBe(0);
+    expect(getActiveAccount(afterUndoSell)?.activeSession?.currentStepIndex).toBe(0);
+
+    const reSold = appReducer(afterUndoSell, {
+      type: 'MARK_BOUGHT',
+      ticker: 'VUSXX',
+      tradeLogId: 'log-sell-2',
+      nowIso: '2026-12-24T12:01:00Z',
+    });
+    const afterBuy = appReducer(reSold, {
+      type: 'MARK_BOUGHT',
+      ticker: 'VTI',
+      tradeLogId: 'log-buy-1',
+      nowIso: '2026-12-25T12:00:00Z',
+    });
+    expect(getActiveAccount(afterBuy)?.portfolio.holdings.VTI).toBe(321);
+    expect(getActiveAccount(afterBuy)?.portfolio.holdings.VUSXX).toBe(10_120);
+    expect(getActiveAccount(afterBuy)?.portfolio.cashValue).toBe(0);
+    expect(getActiveAccount(afterBuy)?.history[0]).toMatchObject({
+      id: 'log-buy-1',
+      side: 'buy',
+      ticker: 'VTI',
+      shares: 21,
+      cashDeducted: 5_880,
+    });
+    expect(getActiveAccount(afterBuy)?.activeSession?.currentStepIndex).toBeNull();
+  });
 });

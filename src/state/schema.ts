@@ -9,6 +9,7 @@ export const DEFAULT_ACCOUNT_NAME = 'My Portfolio';
 export type TabId = 'invest' | 'portfolio' | 'holdings' | 'history' | 'settings';
 
 export interface SessionStep {
+  readonly side?: 'buy' | 'sell';
   readonly ticker: string;
   readonly assetClassPath: string[];
   readonly leafAssetClassName: string;
@@ -28,9 +29,11 @@ export interface BuyingSession {
 export interface TradeLogEntry {
   readonly id: string;
   readonly date: string;
+  readonly side?: 'buy' | 'sell';
   readonly ticker: string;
   readonly shares: number;
   readonly cashDeducted: number;
+  readonly cashProceeds?: number;
   readonly sessionId: string;
   readonly undone: boolean;
 }

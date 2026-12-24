@@ -39,6 +39,7 @@ import {
   getDroppedHeldTickers,
   getLevelChildren,
   getLevelRemainingPct,
+  getSubtreeSellSummary,
   moveNode,
   moveTickerAcrossLeaves,
   moveTickerInLeaf,
@@ -46,7 +47,9 @@ import {
   promoteTickerToPrimary,
   removeTickerFromLeaf,
   roundPct2,
+  setSubtreeAllowSell,
   ungroupNode,
+  updateLeafAllowSell,
   updateNodeName,
   updateNodeWeight,
   validateDraftTree,
@@ -655,6 +658,29 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                   onChange={(val) => applyDraft(updateNodeWeight(draftNodes, activeLeaf.id, val))}
                 />
               </div>
+
+              <label
+                htmlFor="leaf-allow-sell"
+                className="flex cursor-pointer items-start gap-2.5 border-t border-slate-100 pt-3 dark:border-slate-800"
+              >
+                <input
+                  id="leaf-allow-sell"
+                  type="checkbox"
+                  checked={activeLeaf.allowSell === true}
+                  onChange={(e) =>
+                    applyDraft(updateLeafAllowSell(draftNodes, activeLeaf.id, e.target.checked))
+                  }
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-violet-600"
+                />
+                <span className="min-w-0">
+                  <span className="block text-xs font-semibold text-slate-800 dark:text-slate-100">
+                    Allow selling to rebalance
+                  </span>
+                  <span className="block text-[11px] text-slate-500 dark:text-slate-400">
+                    When Rebalance is on, overweight shares can be sold to buy underweight holdings.
+                  </span>
+                </span>
+              </label>
             </section>
 
             <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
@@ -902,6 +928,41 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                 </p>
               </div>
 
+              {/* Group Sellability Toggle */}
+              {focusedNode?.kind === 'group' &&
+                (() => {
+                  const summary = getSubtreeSellSummary(draftNodes, focusedNode.id);
+                  if (summary.totalLeafCount === 0) return null;
+                  const allSellable = summary.sellableCount === summary.totalLeafCount;
+                  const partial = summary.sellableCount > 0 && !allSellable;
+                  return (
+                    <label
+                      htmlFor="group-allow-sell"
+                      className="flex cursor-pointer items-center justify-between gap-2 border-t border-slate-100 pt-2.5 dark:border-slate-800"
+                    >
+                      <span className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200">
+                        <input
+                          id="group-allow-sell"
+                          type="checkbox"
+                          checked={allSellable}
+                          onChange={() =>
+                            applyDraft(
+                              setSubtreeAllowSell(draftNodes, focusedNode.id, !allSellable),
+                            )
+                          }
+                          className="h-4 w-4 shrink-0 rounded border-slate-300 accent-violet-600"
+                        />
+                        Allow selling in this group
+                      </span>
+                      {partial && (
+                        <span className="shrink-0 rounded bg-violet-100 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                          {summary.sellableCount}/{summary.totalLeafCount} asset classes
+                        </span>
+                      )}
+                    </label>
+                  );
+                })()}
+
               {/* Level Quick Helpers */}
               {levelChildren.length > 0 && (
                 <div className="flex flex-wrap gap-2 pt-0.5">
@@ -995,6 +1056,8 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                   const hasError =
                     validation.invalidNodeIds.has(child.id) ||
                     validation.ancestorErrorNodeIds.has(child.id);
+                  const sellSummary =
+                    child.kind === 'group' ? getSubtreeSellSummary(draftNodes, child.id) : null;
 
                   return (
                     <div
@@ -1044,6 +1107,20 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                             <span className="truncate text-sm font-semibold">
                               {child.name.trim() || '(unnamed)'}
                             </span>
+                            {child.kind === 'leaf' && child.allowSell && (
+                              <span className="shrink-0 rounded bg-violet-100 px-1.5 py-0.5 text-[9px] font-semibold text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                                Sellable
+                              </span>
+                            )}
+                            {sellSummary &&
+                              sellSummary.totalLeafCount > 0 &&
+                              sellSummary.sellableCount > 0 && (
+                                <span className="shrink-0 rounded bg-violet-100 px-1.5 py-0.5 text-[9px] font-semibold tabular-nums text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                                  {sellSummary.sellableCount === sellSummary.totalLeafCount
+                                    ? 'Sellable'
+                                    : `${sellSummary.sellableCount}/${sellSummary.totalLeafCount} sellable`}
+                                </span>
+                              )}
                             {hasError && (
                               <AlertTriangle
                                 aria-label="Has issue"

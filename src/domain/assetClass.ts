@@ -90,9 +90,10 @@ export class CompositeAssetClass extends AssetClass {
 
 export class LeafAssetClass extends AssetClass {
   readonly children: Holding[];
+  readonly allowSell: boolean;
   private readonly _targetWeight: number;
 
-  constructor(name: string, targetWeight: number, children: Holding[]) {
+  constructor(name: string, targetWeight: number, children: Holding[], allowSell = false) {
     if (!Number.isFinite(targetWeight) || targetWeight <= 0 || targetWeight > 1) {
       throw new Error('target_weight must be in (0.0, 1.0]');
     }
@@ -102,6 +103,7 @@ export class LeafAssetClass extends AssetClass {
     super(name);
     this._targetWeight = targetWeight;
     this.children = children;
+    this.allowSell = allowSell;
   }
 
   get value(): number {

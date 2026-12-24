@@ -1,7 +1,10 @@
+export type OrderSide = 'buy' | 'sell';
+
 export interface AssetClassLeafConfig {
   name: string;
   targetWeight: number;
   holdings: string[];
+  allowSell?: boolean;
 }
 
 export interface AssetClassCompositeConfig {
@@ -13,6 +16,17 @@ export type AssetClassConfig = AssetClassLeafConfig | AssetClassCompositeConfig;
 
 export function isCompositeConfig(node: AssetClassConfig): node is AssetClassCompositeConfig {
   return 'assetClasses' in node;
+}
+
+export function hasAnySellableLeaf(nodes: AssetClassConfig[]): boolean {
+  for (const node of nodes) {
+    if (isCompositeConfig(node)) {
+      if (hasAnySellableLeaf(node.assetClasses)) return true;
+    } else if (node.allowSell === true) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export interface PortfolioConfig {
@@ -29,6 +43,7 @@ export interface BuyTransaction {
 }
 
 export interface GroupedBuyOrder {
+  readonly side: OrderSide;
   readonly ticker: string;
   readonly leafAssetClassName: string;
   readonly assetClassPath: string[];
@@ -56,6 +71,7 @@ export interface AssetClassSnapshot {
   readonly parentName: string | null;
   readonly depth: number;
   readonly isComposite: boolean;
+  readonly allowSell: boolean;
   readonly value: number;
   readonly targetWeight: number;
   readonly actualWeight: number;
@@ -82,6 +98,7 @@ export interface BuyPlan {
   readonly startingCash: number;
   readonly cashTarget: number | null;
   readonly startingExcessCash: number;
+  readonly totalEstimatedSellProceeds: number;
   readonly totalEstimatedSpend: number;
   readonly remainingCash: number;
   readonly remainingExcessCash: number;

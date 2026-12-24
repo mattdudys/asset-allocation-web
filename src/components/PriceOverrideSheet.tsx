@@ -28,6 +28,7 @@ export function PriceOverrideSheet({
       : '';
   const [priceText, setPriceText] = useState(initialValue);
   const [note, setNote] = useState(existingManual?.note ?? '');
+  const [isFixed, setIsFixed] = useState(existingManual?.fixed === true);
   const [error, setError] = useState<string | null>(null);
   const [confirmedLowPrice, setConfirmedLowPrice] = useState(false);
 
@@ -50,6 +51,7 @@ export function PriceOverrideSheet({
       price: parsed,
       updatedAt: Date.now(),
       ...(note.trim() ? { note: note.trim() } : {}),
+      ...(isFixed ? { fixed: true } : {}),
     });
     onClose();
   };
@@ -73,9 +75,11 @@ export function PriceOverrideSheet({
               Set Price for {ticker}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              {existingManual
-                ? `Manual override active (${formatCurrency(existingManual.price)})`
-                : 'Overrides live quote until cleared'}
+              {existingManual?.fixed
+                ? `Fixed price active (${formatCurrency(existingManual.price)})`
+                : existingManual
+                  ? `Manual override active (${formatCurrency(existingManual.price)})`
+                  : 'Overrides live quote until cleared'}
             </p>
           </div>
           <button
@@ -108,6 +112,27 @@ export function PriceOverrideSheet({
               className="min-h-[48px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 text-base tabular-nums outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800"
             />
           </div>
+
+          <label
+            htmlFor="override-fixed"
+            className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/60"
+          >
+            <input
+              id="override-fixed"
+              type="checkbox"
+              checked={isFixed}
+              onChange={(e) => setIsFixed(e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-emerald-600"
+            />
+            <span className="min-w-0">
+              <span className="block text-sm font-medium text-slate-800 dark:text-slate-100">
+                Fixed price (never changes)
+              </span>
+              <span className="block text-xs text-slate-500 dark:text-slate-400">
+                For $1.00 money market funds or stable-NAV holdings — skips stale-price warnings.
+              </span>
+            </span>
+          </label>
 
           <div>
             <label htmlFor="override-note" className="mb-1 block text-sm font-medium">

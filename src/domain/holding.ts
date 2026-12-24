@@ -37,4 +37,23 @@ export class Holding {
       price: this.price,
     };
   }
+
+  buyShares(count: number): number {
+    if (!Number.isInteger(count) || count <= 0) {
+      throw new Error('count must be a positive integer');
+    }
+    this.shares += count;
+    return count * this.price;
+  }
+
+  sellShares(count: number): number {
+    if (!Number.isInteger(count) || count <= 0) {
+      throw new Error('count must be a positive integer');
+    }
+    if (count > Math.floor(this.shares) + 1e-9) {
+      throw new Error(`Cannot sell ${count} shares of ${this.ticker}; only ${this.shares} held`);
+    }
+    this.shares = Math.max(0, this.shares - count);
+    return count * this.price;
+  }
 }

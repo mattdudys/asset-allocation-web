@@ -11,6 +11,7 @@ import {
   evenlyAllocateLevel,
   findNodeById,
   getDroppedHeldTickers,
+  getSubtreeSellSummary,
   listMoveTargets,
   moveNode,
   moveTickerAcrossLeaves,
@@ -18,7 +19,9 @@ import {
   normalizeLevel,
   promoteTickerToPrimary,
   removeTickerFromLeaf,
+  setSubtreeAllowSell,
   ungroupNode,
+  updateLeafAllowSell,
   validateDraftTree,
   wrapNodesInGroup,
   type DraftNode,
@@ -526,5 +529,66 @@ describe('allocationEditor relative-weight tree operations', () => {
       makeSequentialIdFactory(),
     );
     expect(validateDraftTree(threeWayDraft).valid).toBe(true);
+  });
+
+  it('test_allowSell_helpersAndConversionsPreserveAllowSellFlag', () => {
+    const initial: DraftNode[] = [
+      {
+        kind: 'group',
+        id: 'eq',
+        name: 'Equity',
+        relativeWeightPct: 90,
+        children: [
+          { kind: 'leaf', id: 'us', name: 'US', relativeWeightPct: 70, holdings: ['VTI'] },
+          { kind: 'leaf', id: 'intl', name: 'Intl', relativeWeightPct: 30, holdings: ['VXUS'] },
+        ],
+      },
+      { kind: 'leaf', id: 'mm', name: 'Money Market', relativeWeightPct: 10, holdings: ['VUSXX'] },
+    ];
+
+    expect(getSubtreeSellSummary(initial, null)).toEqual({ sellableCount: 0, totalLeafCount: 3 });
+
+    const withMmSellable = updateLeafAllowSell(initial, 'mm', true);
+    expect(findNodeById(withMmSellable, 'mm')).toMatchObject({ allowSell: true });
+    expect(getSubtreeSellSummary(withMmSellable, null)).toEqual({
+      sellableCount: 1,
+      totalLeafCount: 3,
+    });
+    expect(updateLeafAllowSell(withMmSellable, 'mm', true)).toBe(withMmSellable);
+
+    const withEqSellable = setSubtreeAllowSell(withMmSellable, 'eq', true);
+    expect(getSubtreeSellSummary(withEqSellable, 'eq')).toEqual({
+      sellableCount: 2,
+      totalLeafCount: 2,
+    });
+
+    const clearedEq = setSubtreeAllowSell(withEqSellable, 'eq', false);
+    expect(getSubtreeSellSummary(clearedEq, 'eq')).toEqual({
+      sellableCount: 0,
+      totalLeafCount: 2,
+    });
+    expect(findNodeById(clearedEq, 'us')).not.toHaveProperty('allowSell');
+
+    const converted = convertLeafToGroup(
+      clearedEq,
+      'mm',
+      'Money Market Core',
+      makeSequentialIdFactory(),
+    );
+    const mmGroup = findNodeById(converted.nodes, 'mm');
+    expect(mmGroup?.kind).toBe('group');
+    if (mmGroup?.kind === 'group') {
+      expect(mmGroup.children[0]).toMatchObject({ allowSell: true });
+    }
+
+    const compiled = draftToAssetClasses(converted.nodes);
+    const reparsedDraft = configToDraft(
+      { cashValue: 0, cashTarget: 0, holdings: {}, assetClasses: compiled },
+      makeSequentialIdFactory(),
+    );
+    expect(getSubtreeSellSummary(reparsedDraft, null)).toEqual({
+      sellableCount: 1,
+      totalLeafCount: 3,
+    });
   });
 });

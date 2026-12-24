@@ -156,6 +156,11 @@ export function PortfolioView({
                 >
                   {node.name}
                 </span>
+                {!node.isComposite && node.allowSell && (
+                  <span className="shrink-0 rounded bg-violet-100 px-1.5 py-0.5 text-[9px] font-semibold text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                    Sellable
+                  </span>
+                )}
               </div>
               <span className="shrink-0 text-sm font-semibold tabular-nums">
                 {formatCurrency(node.value)}
@@ -215,7 +220,7 @@ export function PortfolioView({
                         )}
                         {isManual && (
                           <span className="rounded bg-sky-100 px-1.5 py-0.5 text-[9px] font-semibold text-sky-700 dark:bg-sky-950 dark:text-sky-300">
-                            Manual
+                            {manualEntry?.fixed ? 'Fixed' : 'Manual'}
                           </span>
                         )}
                       </div>

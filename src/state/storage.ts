@@ -110,6 +110,7 @@ function validateManualPrices(raw: unknown): Record<string, ManualPrice> {
         price: val.price,
         updatedAt: val.updatedAt,
         ...(typeof val.note === 'string' && val.note.trim() ? { note: val.note.trim() } : {}),
+        ...(val.fixed === true ? { fixed: true } : {}),
       };
     }
   }
@@ -134,11 +135,13 @@ function validateSession(raw: unknown): BuyingSession | null {
       s.estimatedUnitPrice <= 0 ||
       typeof s.estimatedAmount !== 'number' ||
       !Number.isFinite(s.estimatedAmount) ||
-      (s.status !== 'pending' && s.status !== 'bought' && s.status !== 'skipped')
+      (s.status !== 'pending' && s.status !== 'bought' && s.status !== 'skipped') ||
+      (s.side !== undefined && s.side !== 'buy' && s.side !== 'sell')
     ) {
       return null;
     }
     steps.push({
+      ...(s.side === 'buy' || s.side === 'sell' ? { side: s.side } : {}),
       ticker: s.ticker,
       leafAssetClassName: s.leafAssetClassName,
       assetClassPath: s.assetClassPath.filter((p): p is string => typeof p === 'string'),
@@ -180,14 +183,21 @@ function validateHistory(raw: unknown): TradeLogEntry[] {
       Number.isFinite(item.cashDeducted) &&
       item.cashDeducted >= 0 &&
       typeof item.sessionId === 'string' &&
-      typeof item.undone === 'boolean'
+      typeof item.undone === 'boolean' &&
+      (item.side === undefined || item.side === 'buy' || item.side === 'sell')
     ) {
       entries.push({
         id: item.id,
         date: item.date,
+        ...(item.side === 'buy' || item.side === 'sell' ? { side: item.side } : {}),
         ticker: item.ticker,
         shares: item.shares,
         cashDeducted: item.cashDeducted,
+        ...(typeof item.cashProceeds === 'number' &&
+        Number.isFinite(item.cashProceeds) &&
+        item.cashProceeds >= 0
+          ? { cashProceeds: item.cashProceeds }
+          : {}),
         sessionId: item.sessionId,
         undone: item.undone,
       });

@@ -69,6 +69,10 @@ function buildNodeSnapshot(
     parentName,
     depth,
     isComposite,
+    allowSell:
+      node instanceof LeafAssetClass
+        ? node.allowSell
+        : children.length > 0 && children.every((c) => c.allowSell),
     value: node.value,
     targetWeight: node.targetWeight,
     actualWeight: node.actualWeight(investibleValue),

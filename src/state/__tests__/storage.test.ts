@@ -296,4 +296,138 @@ describe('storage', () => {
       expect(parseBackupJson(v1Raw).ok).toBe(false);
     }
   });
+
+  it('test_storage_roundTripsFixedPricesAllowSellAndSellHistoryAndKeepsLegacyV2Valid', () => {
+    const state: AppStateV2 = {
+      ...createDefaultState(),
+      accounts: [
+        {
+          id: 'acct-taxable',
+          name: 'Taxable 90/10',
+          portfolio: {
+            cashValue: 5_880,
+            cashTarget: 0,
+            holdings: { VTI: 300, VUSXX: 10_120 },
+            assetClasses: [
+              { name: 'Equity', targetWeight: 0.9, holdings: ['VTI'] },
+              { name: 'Money Market', targetWeight: 0.1, holdings: ['VUSXX'], allowSell: true },
+            ],
+          },
+          activeSession: {
+            id: 'sess-rebal',
+            currentStepIndex: 1,
+            steps: [
+              {
+                side: 'sell',
+                ticker: 'VUSXX',
+                assetClassPath: ['Total', 'Money Market'],
+                leafAssetClassName: 'Money Market',
+                plannedShares: 5_880,
+                estimatedUnitPrice: 1,
+                estimatedAmount: 5_880,
+                status: 'bought',
+                tradeLogId: 'tx-sell-1',
+              },
+              {
+                side: 'buy',
+                ticker: 'VTI',
+                assetClassPath: ['Total', 'Equity'],
+                leafAssetClassName: 'Equity',
+                plannedShares: 21,
+                estimatedUnitPrice: 280,
+                estimatedAmount: 5_880,
+                status: 'pending',
+              },
+            ],
+          },
+          history: [
+            {
+              id: 'tx-sell-1',
+              date: '2026-12-24T12:00:00Z',
+              side: 'sell',
+              ticker: 'VUSXX',
+              shares: 5_880,
+              cashDeducted: 0,
+              cashProceeds: 5_880,
+              sessionId: 'sess-rebal',
+              undone: false,
+            },
+          ],
+        },
+      ],
+      activeAccountId: 'acct-taxable',
+      manualPrices: {
+        VUSXX: { price: 1, updatedAt: 1000, fixed: true, note: 'Stable NAV' },
+        VTI: { price: 280, updatedAt: 1000 },
+      },
+    };
+
+    expect(saveAppState(state)).toEqual({ ok: true });
+    const loaded = loadAppState();
+    expect(loaded.status).toBe('ok');
+    if (loaded.status === 'ok') {
+      expect(loaded.state.manualPrices.VUSXX?.fixed).toBe(true);
+      expect(loaded.state.manualPrices.VTI?.fixed).toBeUndefined();
+      const mm = loaded.state.accounts[0]?.portfolio.assetClasses[1];
+      expect(mm && !('assetClasses' in mm) ? mm.allowSell : false).toBe(true);
+      expect(loaded.state.accounts[0]?.activeSession?.steps[0]?.side).toBe('sell');
+      expect(loaded.state.accounts[0]?.history[0]?.side).toBe('sell');
+      expect(loaded.state.accounts[0]?.history[0]?.cashProceeds).toBe(5_880);
+    }
+
+    const backup = parseBackupJson(serializeBackupJson(state, '2026-12-24T12:00:00Z'));
+    expect(backup.ok).toBe(true);
+    if (backup.ok) {
+      expect(backup.backup.manualPrices.VUSXX?.fixed).toBe(true);
+      expect(backup.backup.accounts[0]?.activeSession?.steps[0]?.side).toBe('sell');
+      expect(backup.backup.accounts[0]?.history[0]?.cashProceeds).toBe(5_880);
+    }
+
+    // Legacy v2 payload without fixed, allowSell, side, or cashProceeds stays valid.
+    window.localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        schemaVersion: 2,
+        accounts: [
+          {
+            id: 'acct-legacy',
+            name: 'Legacy',
+            portfolio: IRA_PORTFOLIO,
+            activeSession: {
+              id: 's-old',
+              currentStepIndex: 0,
+              steps: [
+                {
+                  ticker: 'VTI',
+                  assetClassPath: ['Total', 'US Equity'],
+                  leafAssetClassName: 'US Equity',
+                  plannedShares: 1,
+                  estimatedUnitPrice: 250,
+                  estimatedAmount: 250,
+                  status: 'pending',
+                },
+              ],
+            },
+            history: [
+              {
+                id: 'tx-old',
+                date: '2026-12-01T00:00:00Z',
+                ticker: 'VTI',
+                shares: 1,
+                cashDeducted: 250,
+                sessionId: 's-old',
+                undone: false,
+              },
+            ],
+          },
+        ],
+        activeAccountId: 'acct-legacy',
+        quotes: {},
+        manualPrices: { VTI: { price: 250, updatedAt: 1000 } },
+        settings: { quoteProvider: 'mock', finnhubApiKey: '', dismissedInstallBanner: false },
+      }),
+    );
+    const legacy = loadAppState();
+    expect(legacy.status).toBe('ok');
+  });
 });

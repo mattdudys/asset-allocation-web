@@ -133,6 +133,7 @@ export function appReducer(state: AppStateV2, action: AppAction): AppStateV2 {
         return state;
       }
       const steps: SessionStep[] = action.plan.orders.map((order) => ({
+        side: order.side,
         ticker: order.ticker,
         assetClassPath: order.assetClassPath,
         leafAssetClassName: order.leafAssetClassName,
@@ -162,24 +163,51 @@ export function appReducer(state: AppStateV2, action: AppAction): AppStateV2 {
 
       const tradeLogId = action.tradeLogId ?? generateId();
       const prevShares = account.portfolio.holdings[step.ticker] ?? 0;
-      const nextShares = roundShares(prevShares + step.plannedShares);
       const prevCash = account.portfolio.cashValue;
-      const nextCash = roundCash(Math.max(0, prevCash - step.estimatedAmount));
-      const cashDeducted = roundCash(Math.max(0, prevCash - nextCash));
+      const isSell = step.side === 'sell';
+
+      let nextShares: number;
+      let nextCash: number;
+      let newEntry: TradeLogEntry;
+
+      if (isSell) {
+        nextShares = roundShares(Math.max(0, prevShares - step.plannedShares));
+        const actualSharesSold = roundShares(Math.max(0, prevShares - nextShares));
+        const cashProceeds =
+          actualSharesSold === step.plannedShares
+            ? roundCash(step.estimatedAmount)
+            : roundCash(actualSharesSold * step.estimatedUnitPrice);
+        nextCash = roundCash(prevCash + cashProceeds);
+        newEntry = {
+          id: tradeLogId,
+          date: action.nowIso ?? new Date().toISOString(),
+          side: 'sell',
+          ticker: step.ticker,
+          shares: actualSharesSold,
+          cashDeducted: 0,
+          cashProceeds,
+          sessionId: session.id,
+          undone: false,
+        };
+      } else {
+        nextShares = roundShares(prevShares + step.plannedShares);
+        nextCash = roundCash(Math.max(0, prevCash - step.estimatedAmount));
+        const cashDeducted = roundCash(Math.max(0, prevCash - nextCash));
+        newEntry = {
+          id: tradeLogId,
+          date: action.nowIso ?? new Date().toISOString(),
+          side: 'buy',
+          ticker: step.ticker,
+          shares: step.plannedShares,
+          cashDeducted,
+          sessionId: session.id,
+          undone: false,
+        };
+      }
 
       const nextSteps = session.steps.map((s, idx) =>
         idx === stepIndex ? { ...s, status: 'bought' as const, tradeLogId } : s,
       );
-
-      const newEntry: TradeLogEntry = {
-        id: tradeLogId,
-        date: action.nowIso ?? new Date().toISOString(),
-        ticker: step.ticker,
-        shares: step.plannedShares,
-        cashDeducted,
-        sessionId: session.id,
-        undone: false,
-      };
 
       return updateAccount(state, account.id, (acct) => ({
         ...acct,
@@ -249,8 +277,13 @@ export function appReducer(state: AppStateV2, action: AppAction): AppStateV2 {
       if (stepIndex < 0) return state;
 
       const currentShares = account.portfolio.holdings[entry.ticker] ?? 0;
-      const nextShares = roundShares(Math.max(0, currentShares - entry.shares));
-      const nextCash = roundCash(account.portfolio.cashValue + entry.cashDeducted);
+      const isSell = entry.side === 'sell';
+      const nextShares = isSell
+        ? roundShares(currentShares + entry.shares)
+        : roundShares(Math.max(0, currentShares - entry.shares));
+      const nextCash = isSell
+        ? roundCash(Math.max(0, account.portfolio.cashValue - (entry.cashProceeds ?? 0)))
+        : roundCash(account.portfolio.cashValue + entry.cashDeducted);
 
       const nextSteps = session.steps.map((s, idx) => {
         if (idx !== stepIndex) return s;

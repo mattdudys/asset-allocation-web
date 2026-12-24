@@ -147,7 +147,7 @@ export function buildPortfolio(
       holdings.push(new Holding(ticker, shares, price));
     }
 
-    return new LeafAssetClass(node.name, node.targetWeight, holdings);
+    return new LeafAssetClass(node.name, node.targetWeight, holdings, node.allowSell === true);
   };
 
   return new Portfolio({
@@ -174,11 +174,186 @@ function collectLeafPaths(
   }
 }
 
+interface SelectedBuyPath {
+  ancestors: Array<{ parent: CompositeAssetClass; chosen: AssetClass }>;
+  leaf: LeafAssetClass;
+  holding: Holding;
+}
+
+function selectBuyPath(
+  node: AssetClass,
+  budget: number,
+  investibleValue: number,
+  filterLeaf?: (leaf: LeafAssetClass) => boolean,
+): SelectedBuyPath | null {
+  if (node instanceof LeafAssetClass) {
+    if (filterLeaf && !filterLeaf(node)) {
+      return null;
+    }
+    const preferred = node.children[0];
+    if (!preferred || budget < preferred.price) {
+      return null;
+    }
+    return { ancestors: [], leaf: node, holding: preferred };
+  }
+
+  if (node instanceof CompositeAssetClass) {
+    // ES2019+ Array.prototype.sort is guaranteed stable, matching Python's Timsort on ties.
+    const sorted = [...node.children].sort(
+      (a, b) => a.fractionalDeviation(investibleValue) - b.fractionalDeviation(investibleValue),
+    );
+    for (const child of sorted) {
+      const sub = selectBuyPath(child, budget, investibleValue, filterLeaf);
+      if (sub !== null) {
+        return {
+          ancestors: [{ parent: node, chosen: child }, ...sub.ancestors],
+          leaf: sub.leaf,
+          holding: sub.holding,
+        };
+      }
+    }
+  }
+
+  return null;
+}
+
+function investExcessCashBatched(
+  portfolio: Portfolio,
+  maxIterations: number,
+  filterLeaf?: (leaf: LeafAssetClass) => boolean,
+): Map<string, { shares: number; unitPrice: number }> {
+  const grouped = new Map<string, { shares: number; unitPrice: number }>();
+  let iterations = 0;
+
+  while (portfolio.excessCash > 0) {
+    const budget = portfolio.excessCash;
+    const investibleValue = portfolio.investibleValue;
+    const selected = selectBuyPath(portfolio.investments, budget, investibleValue, filterLeaf);
+    if (selected === null) {
+      break;
+    }
+
+    const { ancestors, holding: preferred } = selected;
+    let batchShares = 1;
+
+    // Keep sub-$1 prices on 1-share iterations so mistyped tiny prices still hit the cap guard.
+    if (preferred.price >= 1) {
+      batchShares = Math.max(1, Math.floor(budget / preferred.price));
+      for (const { parent, chosen } of ancestors) {
+        const chosenDev = chosen.fractionalDeviation(investibleValue);
+        let minHigherDev: number | null = null;
+        for (const sibling of parent.children) {
+          if (sibling === chosen) continue;
+          const sibDev = sibling.fractionalDeviation(investibleValue);
+          if (sibDev >= chosenDev && (minHigherDev === null || sibDev < minHigherDev)) {
+            minHigherDev = sibDev;
+          }
+        }
+        if (minHigherDev !== null) {
+          const targetDenom = investibleValue * chosen.targetWeight;
+          const maxValBeforeLast = (minHigherDev + 1) * targetDenom;
+          const delta = maxValBeforeLast - chosen.value;
+          let k = delta <= 0 ? 1 : Math.max(1, Math.floor(delta / preferred.price));
+          while (
+            k > 1 &&
+            (chosen.value + (k - 1) * preferred.price) / targetDenom - 1 >= minHigherDev - 1e-12
+          ) {
+            k -= 1;
+          }
+          batchShares = Math.min(batchShares, k);
+        }
+      }
+    }
+
+    if (iterations >= maxIterations) {
+      throw new IterationCapError(preferred.ticker, maxIterations);
+    }
+
+    const spent = preferred.buyShares(batchShares);
+    portfolio.cashValue = Math.max(0, cleanFloatNoise(portfolio.cashValue - spent));
+
+    const existing = grouped.get(preferred.ticker);
+    if (existing) {
+      existing.shares += batchShares;
+    } else {
+      grouped.set(preferred.ticker, { shares: batchShares, unitPrice: preferred.price });
+    }
+    iterations += 1;
+  }
+
+  return grouped;
+}
+
+function collectLeafInstances(node: AssetClass, out: LeafAssetClass[]): void {
+  if (node instanceof LeafAssetClass) {
+    out.push(node);
+  } else if (node instanceof CompositeAssetClass) {
+    for (const child of node.children) {
+      collectLeafInstances(child, out);
+    }
+  }
+}
+
+interface TentativeSellEntry {
+  leaf: LeafAssetClass;
+  holding: Holding;
+  shares: number;
+  price: number;
+  isPrimary: boolean;
+}
+
+function buildSortedOrders(
+  entries: Map<string, { shares: number; unitPrice: number }>,
+  side: 'buy' | 'sell',
+  config: PortfolioConfig,
+  leafPaths: Map<string, { leafName: string; path: string[] }>,
+): GroupedBuyOrder[] {
+  const orders: GroupedBuyOrder[] = [];
+  for (const [ticker, { shares, unitPrice }] of entries.entries()) {
+    if (shares <= 0) continue;
+    const meta = leafPaths.get(ticker) ?? { leafName: '', path: [] };
+    const currentShares = config.holdings[ticker] ?? 0;
+    orders.push({
+      side,
+      ticker,
+      leafAssetClassName: meta.leafName,
+      assetClassPath: meta.path,
+      shares,
+      unitPrice,
+      estimatedAmount: roundCash(shares * unitPrice),
+      currentShares,
+      targetSharesAfter:
+        side === 'sell'
+          ? roundShares(Math.max(0, currentShares - shares))
+          : roundShares(currentShares + shares),
+    });
+  }
+
+  // Order largest dollar amount first; tie-break alphabetically by ticker.
+  orders.sort((a, b) => {
+    if (b.estimatedAmount !== a.estimatedAmount) {
+      return b.estimatedAmount - a.estimatedAmount;
+    }
+    return a.ticker.localeCompare(b.ticker);
+  });
+
+  return orders;
+}
+
+export interface ComputeBuyPlanOptions {
+  readonly maxIterations?: number;
+  readonly rebalance?: boolean;
+}
+
 export function computeBuyPlan(
   config: PortfolioConfig,
   effectivePrices: Record<string, number>,
-  maxIterations = DEFAULT_MAX_BUY_ITERATIONS,
+  options: number | ComputeBuyPlanOptions = DEFAULT_MAX_BUY_ITERATIONS,
 ): BuyPlanResult {
+  const maxIterations =
+    typeof options === 'number' ? options : (options.maxIterations ?? DEFAULT_MAX_BUY_ITERATIONS);
+  const rebalance = typeof options === 'number' ? false : options.rebalance === true;
+
   const missingTickers = getRequiredTickers(config).filter((ticker) => {
     const price = effectivePrices[ticker];
     return price === undefined || !Number.isFinite(price) || price <= 0;
@@ -193,9 +368,9 @@ export function computeBuyPlan(
     };
   }
 
-  const portfolio = buildPortfolio(config, effectivePrices);
+  const basePortfolio = buildPortfolio(config, effectivePrices);
 
-  if (portfolio.investibleValue <= 0) {
+  if (basePortfolio.investibleValue <= 0) {
     return {
       ok: false,
       reason: 'ZERO_INVESTIBLE_VALUE',
@@ -204,12 +379,112 @@ export function computeBuyPlan(
   }
 
   const startingCash = roundCash(config.cashValue);
-  const startingExcessCash = roundCash(portfolio.excessCash);
-  const beforeSnapshot = portfolio.snapshot(config);
+  const startingExcessCash = roundCash(basePortfolio.excessCash);
+  const rawStartingExcessCash = basePortfolio.excessCash;
+  const beforeSnapshot = basePortfolio.snapshot(config);
+  const leafPaths = new Map<string, { leafName: string; path: string[] }>();
+  collectLeafPaths(config.assetClasses, [], leafPaths);
 
-  let transactions: BuyTransaction[];
+  const computeBuyOnly = (): BuyPlanResult => {
+    const portfolio = buildPortfolio(config, effectivePrices);
+    let groupedBuys: Map<string, { shares: number; unitPrice: number }>;
+    try {
+      groupedBuys = investExcessCashBatched(portfolio, maxIterations);
+    } catch (err) {
+      if (err instanceof IterationCapError) {
+        return {
+          ok: false,
+          reason: 'ITERATION_CAP_EXCEEDED',
+          message: err.message,
+          offendingTicker: err.ticker,
+        };
+      }
+      throw err;
+    }
+
+    const afterSnapshot = portfolio.snapshot(config);
+    const orders = buildSortedOrders(groupedBuys, 'buy', config, leafPaths);
+    let rawSpend = 0;
+    for (const { shares, unitPrice } of groupedBuys.values()) {
+      rawSpend += shares * unitPrice;
+    }
+    const totalEstimatedSpend = roundCash(rawSpend);
+    const remainingCash = roundCash(portfolio.cashValue);
+    const remainingExcessCash =
+      config.cashTarget === null
+        ? remainingCash
+        : roundCash(Math.max(0, cleanFloatNoise(remainingCash - config.cashTarget)));
+
+    return {
+      ok: true,
+      plan: {
+        startingCash,
+        cashTarget: config.cashTarget,
+        startingExcessCash,
+        totalEstimatedSellProceeds: 0,
+        totalEstimatedSpend,
+        remainingCash,
+        remainingExcessCash,
+        orders,
+        beforeSnapshot,
+        afterSnapshot,
+      },
+    };
+  };
+
+  if (!rebalance) {
+    return computeBuyOnly();
+  }
+
+  const workingPortfolio = buildPortfolio(config, effectivePrices);
+  const investibleValue = workingPortfolio.investibleValue;
+  const leaves: LeafAssetClass[] = [];
+  collectLeafInstances(workingPortfolio.investments, leaves);
+
+  // Phase 1: tentatively sell whole shares from overweight sellable leaves, secondary tickers first.
+  const tentativeSells: TentativeSellEntry[] = [];
+  const soldLeaves = new Set<LeafAssetClass>();
+
+  for (const leaf of leaves) {
+    if (!leaf.allowSell) continue;
+    let remainingExcess = cleanFloatNoise(leaf.value - leaf.targetWeight * investibleValue);
+    if (remainingExcess <= 0) continue;
+
+    for (let i = leaf.children.length - 1; i >= 0 && remainingExcess > 0; i -= 1) {
+      const holding = leaf.children[i];
+      if (!holding) continue;
+      const wholeHeld = Math.floor(holding.shares);
+      if (wholeHeld <= 0) continue;
+      const maxByExcess = Math.floor(cleanFloatNoise(remainingExcess / holding.price));
+      const sellCount = Math.min(wholeHeld, maxByExcess);
+      if (sellCount <= 0) continue;
+
+      const proceeds = holding.sellShares(sellCount);
+      workingPortfolio.cashValue = cleanFloatNoise(workingPortfolio.cashValue + proceeds);
+      tentativeSells.push({
+        leaf,
+        holding,
+        shares: sellCount,
+        price: holding.price,
+        isPrimary: i === 0,
+      });
+      remainingExcess = cleanFloatNoise(remainingExcess - proceeds);
+      soldLeaves.add(leaf);
+    }
+  }
+
+  if (tentativeSells.length === 0) {
+    return computeBuyOnly();
+  }
+
+  // Phase 2: buy only strictly underweight non-sold leaves so proceeds never round-trip or buy overweight leaves.
+  let groupedBuys: Map<string, { shares: number; unitPrice: number }>;
   try {
-    transactions = portfolio.investExcessCash(maxIterations);
+    groupedBuys = investExcessCashBatched(
+      workingPortfolio,
+      maxIterations,
+      (leaf) => !soldLeaves.has(leaf) && leaf.fractionalDeviation(investibleValue) < -1e-12,
+    );
   } catch (err) {
     if (err instanceof IterationCapError) {
       return {
@@ -222,47 +497,120 @@ export function computeBuyPlan(
     throw err;
   }
 
-  const afterSnapshot = portfolio.snapshot(config);
-
-  const leafPaths = new Map<string, { leafName: string; path: string[] }>();
-  collectLeafPaths(config.assetClasses, [], leafPaths);
-
-  const grouped = new Map<string, { shares: number; unitPrice: number }>();
-  for (const tx of transactions) {
-    const existing = grouped.get(tx.ticker);
-    if (existing) {
-      existing.shares += tx.shares;
-    } else {
-      grouped.set(tx.ticker, { shares: tx.shares, unitPrice: tx.price });
-    }
+  let totalBuySpendRaw = 0;
+  for (const { shares, unitPrice } of groupedBuys.values()) {
+    totalBuySpendRaw += shares * unitPrice;
   }
+  const totalBuySpend = cleanFloatNoise(totalBuySpendRaw);
 
-  const orders: GroupedBuyOrder[] = [];
-  for (const [ticker, { shares, unitPrice }] of grouped.entries()) {
-    const meta = leafPaths.get(ticker) ?? { leafName: '', path: [] };
-    const currentShares = config.holdings[ticker] ?? 0;
-    orders.push({
-      ticker,
-      leafAssetClassName: meta.leafName,
-      assetClassPath: meta.path,
-      shares,
-      unitPrice,
-      estimatedAmount: roundCash(shares * unitPrice),
-      currentShares,
-      targetSharesAfter: roundShares(currentShares + shares),
+  let tentativeSellProceedsRaw = 0;
+  for (const entry of tentativeSells) {
+    tentativeSellProceedsRaw += entry.shares * entry.price;
+  }
+  const tentativeSellProceeds = cleanFloatNoise(tentativeSellProceedsRaw);
+
+  // Phase 3: trim unused sell proceeds so we don't liquidate sellable holdings into idle cash.
+  const neededFromSells = Math.max(0, cleanFloatNoise(totalBuySpend - rawStartingExcessCash));
+  let unusedSellProceeds = Math.max(0, cleanFloatNoise(tentativeSellProceeds - neededFromSells));
+
+  while (unusedSellProceeds > 0) {
+    const candidates = tentativeSells.filter(
+      (entry) => entry.shares > 0 && entry.price <= unusedSellProceeds + 1e-9,
+    );
+    if (candidates.length === 0) break;
+
+    candidates.sort((a, b) => {
+      const aPostDev = (a.leaf.value + a.price) / (investibleValue * a.leaf.targetWeight) - 1;
+      const bPostDev = (b.leaf.value + b.price) / (investibleValue * b.leaf.targetWeight) - 1;
+      if (Math.abs(aPostDev - bPostDev) > 1e-12) {
+        return aPostDev - bPostDev;
+      }
+      if (a.isPrimary !== b.isPrimary) {
+        return a.isPrimary ? -1 : 1;
+      }
+      return a.holding.ticker.localeCompare(b.holding.ticker);
     });
+
+    const best = candidates[0];
+    if (!best) break;
+
+    const maxByUnused = Math.min(
+      best.shares,
+      Math.max(1, Math.floor((unusedSellProceeds + 1e-9) / best.price)),
+    );
+    let trimCount = 1;
+
+    if (best.price >= 1) {
+      if (candidates.length === 1) {
+        trimCount = maxByUnused;
+      } else {
+        const second = candidates[1];
+        if (!second || second.leaf === best.leaf) {
+          trimCount = 1;
+        } else {
+          const secondPostDev =
+            (second.leaf.value + second.price) / (investibleValue * second.leaf.targetWeight) - 1;
+          const targetDenom = investibleValue * best.leaf.targetWeight;
+          const delta = (secondPostDev + 1) * targetDenom - best.leaf.value;
+          let k = delta <= 0 ? 1 : Math.max(1, Math.floor(delta / best.price));
+          while (
+            k > 1 &&
+            (best.leaf.value + k * best.price) / targetDenom - 1 >= secondPostDev - 1e-12
+          ) {
+            k -= 1;
+          }
+          trimCount = Math.min(maxByUnused, k);
+        }
+      }
+    }
+
+    best.shares -= trimCount;
+    best.holding.shares = cleanFloatNoise(best.holding.shares + trimCount);
+    unusedSellProceeds = Math.max(0, cleanFloatNoise(unusedSellProceeds - trimCount * best.price));
   }
 
-  // Order largest dollar amount first; tie-break alphabetically by ticker.
-  orders.sort((a, b) => {
-    if (b.estimatedAmount !== a.estimatedAmount) {
-      return b.estimatedAmount - a.estimatedAmount;
-    }
-    return a.ticker.localeCompare(b.ticker);
-  });
+  const finalSells = tentativeSells.filter((s) => s.shares > 0);
+  if (finalSells.length === 0) {
+    return computeBuyOnly();
+  }
 
-  const totalEstimatedSpend = roundCash(transactions.reduce((sum, tx) => sum + tx.price, 0));
-  const remainingCash = roundCash(portfolio.cashValue);
+  // Finalize clean snapshot and grouped orders from a fresh portfolio.
+  const finalPortfolio = buildPortfolio(config, effectivePrices);
+  const groupedSells = new Map<string, { shares: number; unitPrice: number }>();
+  let totalSellProceedsRaw = 0;
+
+  for (const sell of finalSells) {
+    const h = finalPortfolio.holding(sell.holding.ticker);
+    if (!h) continue;
+    const proceeds = h.sellShares(sell.shares);
+    h.shares = roundShares(h.shares);
+    finalPortfolio.cashValue = cleanFloatNoise(finalPortfolio.cashValue + proceeds);
+    totalSellProceedsRaw += proceeds;
+
+    const existing = groupedSells.get(sell.holding.ticker);
+    if (existing) {
+      existing.shares += sell.shares;
+    } else {
+      groupedSells.set(sell.holding.ticker, { shares: sell.shares, unitPrice: sell.price });
+    }
+  }
+
+  for (const [ticker, { shares }] of groupedBuys.entries()) {
+    const h = finalPortfolio.holding(ticker);
+    if (!h) continue;
+    const spent = h.buyShares(shares);
+    h.shares = roundShares(h.shares);
+    finalPortfolio.cashValue = Math.max(0, cleanFloatNoise(finalPortfolio.cashValue - spent));
+  }
+
+  const afterSnapshot = finalPortfolio.snapshot(config);
+  const sellOrders = buildSortedOrders(groupedSells, 'sell', config, leafPaths);
+  const buyOrders = buildSortedOrders(groupedBuys, 'buy', config, leafPaths);
+  const orders = [...sellOrders, ...buyOrders];
+
+  const totalEstimatedSellProceeds = roundCash(totalSellProceedsRaw);
+  const totalEstimatedSpend = roundCash(totalBuySpendRaw);
+  const remainingCash = roundCash(finalPortfolio.cashValue);
   const remainingExcessCash =
     config.cashTarget === null
       ? remainingCash
@@ -274,6 +622,7 @@ export function computeBuyPlan(
       startingCash,
       cashTarget: config.cashTarget,
       startingExcessCash,
+      totalEstimatedSellProceeds,
       totalEstimatedSpend,
       remainingCash,
       remainingExcessCash,

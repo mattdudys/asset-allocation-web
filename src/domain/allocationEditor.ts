@@ -10,6 +10,7 @@ export interface DraftLeafNode {
   readonly name: string;
   readonly relativeWeightPct: number;
   readonly holdings: string[];
+  readonly allowSell?: boolean;
 }
 
 export interface DraftCompositeNode {
@@ -151,6 +152,7 @@ export function configToDraft(
         name: node.name,
         relativeWeightPct,
         holdings: [...node.holdings],
+        ...(node.allowSell ? { allowSell: true } : {}),
       };
     });
   };
@@ -195,6 +197,7 @@ export function draftToAssetClasses(nodes: DraftNode[], parentFraction = 1): Ass
       name: trimmedName,
       targetWeight: roundWeight(fraction),
       holdings: node.holdings.map((t) => t.trim().toUpperCase()).filter((t) => t.length > 0),
+      ...(node.allowSell ? { allowSell: true } : {}),
     };
   });
 }
@@ -469,6 +472,92 @@ export function updateNodeWeight(
   );
 }
 
+function applyAllowSellFlag(node: DraftLeafNode, allowSell: boolean): DraftLeafNode {
+  const currentlySellable = node.allowSell === true;
+  if (currentlySellable === allowSell) return node;
+  if (allowSell) {
+    return { ...node, allowSell: true };
+  }
+  const { allowSell: _removed, ...rest } = node;
+  return rest;
+}
+
+export function updateLeafAllowSell(
+  nodes: DraftNode[],
+  leafId: string,
+  allowSell: boolean,
+): DraftNode[] {
+  return mapNodeById(nodes, leafId, (node) => {
+    if (node.kind !== 'leaf') return node;
+    return applyAllowSellFlag(node, allowSell);
+  });
+}
+
+function setAllLeavesAllowSell(nodes: DraftNode[], allowSell: boolean): DraftNode[] {
+  let changed = false;
+  const next = nodes.map((node) => {
+    if (node.kind === 'leaf') {
+      const updated = applyAllowSellFlag(node, allowSell);
+      if (updated !== node) changed = true;
+      return updated;
+    }
+    const updatedChildren = setAllLeavesAllowSell(node.children, allowSell);
+    if (updatedChildren !== node.children) {
+      changed = true;
+      return { ...node, children: updatedChildren };
+    }
+    return node;
+  });
+  return changed ? next : nodes;
+}
+
+export function setSubtreeAllowSell(
+  nodes: DraftNode[],
+  parentId: string | null,
+  allowSell: boolean,
+): DraftNode[] {
+  if (parentId === null) {
+    return setAllLeavesAllowSell(nodes, allowSell);
+  }
+  return mapNodeById(nodes, parentId, (node) => {
+    if (node.kind === 'leaf') {
+      return applyAllowSellFlag(node, allowSell);
+    }
+    const updatedChildren = setAllLeavesAllowSell(node.children, allowSell);
+    return updatedChildren === node.children ? node : { ...node, children: updatedChildren };
+  });
+}
+
+export function getSubtreeSellSummary(
+  nodes: DraftNode[],
+  parentId: string | null,
+): { sellableCount: number; totalLeafCount: number } {
+  let sellableCount = 0;
+  let totalLeafCount = 0;
+
+  const walk = (list: DraftNode[]) => {
+    for (const node of list) {
+      if (node.kind === 'leaf') {
+        totalLeafCount += 1;
+        if (node.allowSell === true) sellableCount += 1;
+      } else {
+        walk(node.children);
+      }
+    }
+  };
+
+  if (parentId === null) {
+    walk(nodes);
+  } else {
+    const target = findNodeById(nodes, parentId);
+    if (target) {
+      walk([target]);
+    }
+  }
+
+  return { sellableCount, totalLeafCount };
+}
+
 export function evenlyAllocateLevel(nodes: DraftNode[], parentId: string | null): DraftNode[] {
   return mapLevelChildren(nodes, parentId, (children) => {
     if (children.length === 0) return children;
@@ -670,6 +759,7 @@ export function convertLeafToGroup(
       name: resolvedChildName,
       relativeWeightPct: 100,
       holdings: [...node.holdings],
+      ...(node.allowSell ? { allowSell: true } : {}),
     };
     const groupNode: DraftCompositeNode = {
       kind: 'group',

@@ -190,4 +190,58 @@ asset_classes:
 `);
     expect(sameAcrossParents.ok).toBe(true);
   });
+
+  it('test_yaml_allowSell_roundTripsOnLeavesOmitsWhenFalseAndRejectsInvalidPlacement', () => {
+    const configWithAllowSell = {
+      cashValue: 0,
+      cashTarget: 0,
+      holdings: { VTI: 100, VUSXX: 10_000 },
+      assetClasses: [
+        { name: 'Equity', targetWeight: 0.9, holdings: ['VTI'] },
+        { name: 'Money Market', targetWeight: 0.1, holdings: ['VUSXX'], allowSell: true },
+      ],
+    };
+
+    const serialized = serializePortfolioYaml(configWithAllowSell);
+    expect(serialized).toContain('allow_sell: true');
+    // Equity leaf has allowSell omitted so YAML stays clean.
+    expect(serialized.match(/allow_sell:/g)).toHaveLength(1);
+
+    const reparsed = parsePortfolioYaml(serialized);
+    expect(reparsed.ok).toBe(true);
+    if (!reparsed.ok) return;
+    expect(reparsed.config).toEqual(configWithAllowSell);
+
+    const explicitFalse = parsePortfolioYaml(`
+asset_classes:
+  - name: Equity
+    target_weight: 1.0
+    holdings: ["VTI"]
+    allow_sell: false
+`);
+    expect(explicitFalse.ok).toBe(true);
+    if (explicitFalse.ok) {
+      expect(explicitFalse.config.assetClasses[0]).not.toHaveProperty('allowSell');
+    }
+
+    const nonBool = parsePortfolioYaml(`
+asset_classes:
+  - name: Equity
+    target_weight: 1.0
+    holdings: ["VTI"]
+    allow_sell: "yes"
+`);
+    expect(nonBool.ok).toBe(false);
+
+    const onComposite = parsePortfolioYaml(`
+asset_classes:
+  - name: Equity
+    allow_sell: true
+    asset_classes:
+      - name: US
+        target_weight: 1.0
+        holdings: ["VTI"]
+`);
+    expect(onComposite.ok).toBe(false);
+  });
 });

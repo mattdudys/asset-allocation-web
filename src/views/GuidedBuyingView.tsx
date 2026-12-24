@@ -54,9 +54,12 @@ export function GuidedBuyingView({
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [buttonCooldown, setButtonCooldown] = useState(false);
   const [copiedTicker, setCopiedTicker] = useState<string | null>(null);
-  const [toast, setToast] = useState<{ ticker: string; shares: number; tradeLogId: string } | null>(
-    null,
-  );
+  const [toast, setToast] = useState<{
+    side: 'buy' | 'sell';
+    ticker: string;
+    shares: number;
+    tradeLogId: string;
+  } | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cooldownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -69,7 +72,7 @@ export function GuidedBuyingView({
     ),
   );
 
-  // Detect newly bought step to show ephemeral 5s Undo toast.
+  // Detect newly completed step to show ephemeral 5s Undo toast.
   useEffect(() => {
     for (const step of session.steps) {
       if (
@@ -78,7 +81,12 @@ export function GuidedBuyingView({
         !prevBoughtIdsRef.current.has(step.ticker)
       ) {
         prevBoughtIdsRef.current.set(step.ticker, step.tradeLogId);
-        setToast({ ticker: step.ticker, shares: step.plannedShares, tradeLogId: step.tradeLogId });
+        setToast({
+          side: step.side === 'sell' ? 'sell' : 'buy',
+          ticker: step.ticker,
+          shares: step.plannedShares,
+          tradeLogId: step.tradeLogId,
+        });
         if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
         toastTimerRef.current = setTimeout(() => setToast(null), 5000);
       } else if (step.status !== 'bought' && prevBoughtIdsRef.current.has(step.ticker)) {
@@ -119,7 +127,7 @@ export function GuidedBuyingView({
   const handleMarkBought = (ticker: string) => {
     if (buttonCooldown) return;
     onMarkBought(ticker);
-    // 350ms double-tap guard prevents accidentally marking the next step bought.
+    // 350ms double-tap guard prevents accidentally marking the next step completed.
     setButtonCooldown(true);
     if (cooldownTimerRef.current) clearTimeout(cooldownTimerRef.current);
     cooldownTimerRef.current = setTimeout(() => setButtonCooldown(false), 350);
@@ -131,17 +139,24 @@ export function GuidedBuyingView({
     onUndoBuy(tradeLogId);
   };
 
+  const hasSellSteps = session.steps.some((s) => s.side === 'sell');
   const currentStep =
     session.currentStepIndex !== null ? session.steps[session.currentStepIndex] : undefined;
-  const boughtSteps = session.steps.filter((s) => s.status === 'bought');
+  const isCurrentSell = currentStep?.side === 'sell';
+  const completedSteps = session.steps.filter((s) => s.status === 'bought');
+  const soldSteps = completedSteps.filter((s) => s.side === 'sell');
+  const boughtOnlySteps = completedSteps.filter((s) => s.side !== 'sell');
   const skippedSteps = session.steps.filter((s) => s.status === 'skipped');
-  const totalSharesBought = boughtSteps.reduce((sum, s) => sum + s.plannedShares, 0);
+  const totalSharesSold = soldSteps.reduce((sum, s) => sum + s.plannedShares, 0);
+  const totalSharesBought = boughtOnlySteps.reduce((sum, s) => sum + s.plannedShares, 0);
 
   return (
     <div className="space-y-4">
       <header className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold tracking-tight">Guided Buying</h1>
+          <h1 className="text-xl font-bold tracking-tight">
+            {hasSellSteps ? 'Guided Rebalance' : 'Guided Buying'}
+          </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             {currentStep && session.currentStepIndex !== null
               ? `Step ${session.currentStepIndex + 1} of ${session.steps.length}`
@@ -161,6 +176,7 @@ export function GuidedBuyingView({
       <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
         {session.steps.map((step, idx) => {
           const isActive = idx === session.currentStepIndex;
+          const isStepSell = step.side === 'sell';
           return (
             <button
               key={step.ticker}
@@ -174,7 +190,9 @@ export function GuidedBuyingView({
                     ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
                     : step.status === 'skipped'
                       ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                      : 'bg-slate-200/80 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                      : isStepSell
+                        ? 'bg-rose-50 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
+                        : 'bg-slate-200/80 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
               }`}
             >
               <span>{idx + 1}</span>
@@ -206,14 +224,20 @@ export function GuidedBuyingView({
                   ? 'text-emerald-600 dark:text-emerald-400'
                   : currentStep.status === 'skipped'
                     ? 'text-amber-600 dark:text-amber-400'
-                    : 'text-emerald-600 dark:text-emerald-400'
+                    : isCurrentSell
+                      ? 'text-rose-600 dark:text-rose-400'
+                      : 'text-emerald-600 dark:text-emerald-400'
               }`}
             >
               {currentStep.status === 'bought'
-                ? 'Bought'
+                ? isCurrentSell
+                  ? 'Sold'
+                  : 'Bought'
                 : currentStep.status === 'skipped'
                   ? 'Skipped'
-                  : 'Buy'}
+                  : isCurrentSell
+                    ? 'Sell'
+                    : 'Buy'}
             </p>
             <button
               type="button"
@@ -249,13 +273,22 @@ export function GuidedBuyingView({
             <div className="mt-6 space-y-1 border-t border-slate-100 pt-4 text-xs tabular-nums text-slate-500 dark:border-slate-800 dark:text-slate-400">
               <p>
                 Est. {formatCurrency(currentStep.estimatedUnitPrice)}/sh · ~
+                {isCurrentSell ? '+' : ''}
                 {formatCurrency(currentStep.estimatedAmount)}
               </p>
               <p>
                 {currentStep.status === 'bought'
                   ? `Saved shares: ${formatShares(portfolio.holdings[currentStep.ticker] ?? 0)}`
-                  : `Current: ${formatShares(portfolio.holdings[currentStep.ticker] ?? 0)} → ${formatShares((portfolio.holdings[currentStep.ticker] ?? 0) + currentStep.plannedShares)} shares`}
+                  : isCurrentSell
+                    ? `Current: ${formatShares(portfolio.holdings[currentStep.ticker] ?? 0)} → ${formatShares(Math.max(0, (portfolio.holdings[currentStep.ticker] ?? 0) - currentStep.plannedShares))} shares`
+                    : `Current: ${formatShares(portfolio.holdings[currentStep.ticker] ?? 0)} → ${formatShares((portfolio.holdings[currentStep.ticker] ?? 0) + currentStep.plannedShares)} shares`}
               </p>
+              {currentStep.status !== 'bought' && isCurrentSell && (
+                <p className="pt-1 text-[11px] text-rose-600/90 dark:text-rose-400/90">
+                  Sell first to free cash for buys. Your session stays saved if settlement takes
+                  T+1.
+                </p>
+              )}
             </div>
           </div>
 
@@ -268,7 +301,7 @@ export function GuidedBuyingView({
                   className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl border border-amber-400 bg-amber-50 px-5 text-base font-semibold text-amber-900 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-200"
                 >
                   <RotateCcw className="h-4 w-4" />
-                  Undo Buy
+                  {isCurrentSell ? 'Undo Sell' : 'Undo Buy'}
                 </button>
               )}
               <button
@@ -294,10 +327,16 @@ export function GuidedBuyingView({
                 type="button"
                 disabled={buttonCooldown}
                 onClick={() => handleMarkBought(currentStep.ticker)}
-                className="inline-flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-5 text-base font-bold text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:opacity-60"
+                className={`inline-flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl px-5 text-base font-bold text-white shadow-sm transition-colors disabled:opacity-60 ${
+                  isCurrentSell
+                    ? 'bg-rose-600 hover:bg-rose-700'
+                    : 'bg-emerald-600 hover:bg-emerald-700'
+                }`}
               >
                 <Check className="h-5 w-5" strokeWidth={2.6} />
-                Mark Bought (+{currentStep.plannedShares})
+                {isCurrentSell
+                  ? `Mark Sold (-${currentStep.plannedShares})`
+                  : `Mark Bought (+${currentStep.plannedShares})`}
               </button>
               <button
                 type="button"
@@ -320,8 +359,9 @@ export function GuidedBuyingView({
             <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-500" />
             <h2 className="mt-3 text-xl font-bold">All Done!</h2>
             <p className="mt-1 text-sm tabular-nums text-slate-600 dark:text-slate-300">
-              Bought {totalSharesBought} share{totalSharesBought === 1 ? '' : 's'} across{' '}
-              {boughtSteps.length} ticker{boughtSteps.length === 1 ? '' : 's'}.
+              {hasSellSteps
+                ? `Sold ${totalSharesSold} share${totalSharesSold === 1 ? '' : 's'} (${soldSteps.length} ticker${soldSteps.length === 1 ? '' : 's'}) and bought ${totalSharesBought} share${totalSharesBought === 1 ? '' : 's'} (${boughtOnlySteps.length} ticker${boughtOnlySteps.length === 1 ? '' : 's'}).`
+                : `Bought ${totalSharesBought} share${totalSharesBought === 1 ? '' : 's'} across ${boughtOnlySteps.length} ticker${boughtOnlySteps.length === 1 ? '' : 's'}.`}
             </p>
             <p className="mt-2 text-xs tabular-nums text-slate-500 dark:text-slate-400">
               Estimated remaining cash: {formatCurrency(portfolio.cashValue)}
@@ -329,7 +369,7 @@ export function GuidedBuyingView({
             {skippedSteps.length > 0 && (
               <div className="mt-4 rounded-xl bg-amber-50 p-3 text-left text-xs text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
                 <p className="font-semibold">
-                  {skippedSteps.length} skipped — tap a pill above to buy:
+                  {skippedSteps.length} skipped — tap a pill above to trade:
                 </p>
                 <p className="mt-0.5">{skippedSteps.map((s) => s.ticker).join(', ')}</p>
               </div>
@@ -355,7 +395,7 @@ export function GuidedBuyingView({
         >
           <div className="flex items-center justify-between gap-3 rounded-2xl bg-slate-900 px-4 py-3 text-sm text-white shadow-lg dark:bg-slate-800">
             <span className="tabular-nums">
-              Bought {toast.shares} {toast.ticker}
+              {toast.side === 'sell' ? 'Sold' : 'Bought'} {toast.shares} {toast.ticker}
             </span>
             <button
               type="button"

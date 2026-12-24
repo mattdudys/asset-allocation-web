@@ -10,6 +10,7 @@ export interface ManualPrice {
   readonly price: number;
   readonly updatedAt: number;
   readonly note?: string;
+  readonly fixed?: boolean;
 }
 
 export type QuoteErrorCode =

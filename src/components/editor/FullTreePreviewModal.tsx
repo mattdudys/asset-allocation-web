@@ -62,6 +62,11 @@ export function FullTreePreviewModal({
                   >
                     {node.name.trim() || '(unnamed)'}
                   </span>
+                  {node.kind === 'leaf' && node.allowSell && (
+                    <span className="shrink-0 rounded bg-violet-100 px-1.5 py-0.5 text-[9px] font-semibold text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                      Sellable
+                    </span>
+                  )}
                   {showError && (
                     <AlertCircle
                       aria-label="Validation issue"

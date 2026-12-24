@@ -54,12 +54,20 @@ export function validatePortfolioConfig(config: PortfolioConfig): string[] {
       }
 
       if (isCompositeConfig(node)) {
+        if ('allowSell' in node && (node as { allowSell?: unknown }).allowSell !== undefined) {
+          errors.push(
+            `Composite asset class "${nextPath.join(' / ')}" cannot specify allowSell (set on leaf asset classes).`,
+          );
+        }
         if (!Array.isArray(node.assetClasses) || node.assetClasses.length === 0) {
           errors.push(`Composite asset class "${nextPath.join(' / ')}" must have children.`);
           continue;
         }
         walk(node.assetClasses, nextPath);
       } else {
+        if (node.allowSell !== undefined && typeof node.allowSell !== 'boolean') {
+          errors.push(`Leaf asset class "${nextPath.join(' / ')}" allowSell must be a boolean.`);
+        }
         if (
           !Number.isFinite(node.targetWeight) ||
           node.targetWeight <= 0 ||
