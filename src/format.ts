@@ -23,8 +23,13 @@ export function formatPercent(fraction: number, decimals = 1): string {
 }
 
 export function formatSignedPercent(fraction: number, decimals = 1): string {
-  const pct = (fraction * 100).toFixed(decimals);
-  return fraction > 0 ? `+${pct}%` : `${pct}%`;
+  const factor = 10 ** decimals;
+  const rounded = Math.round(fraction * 100 * factor) / factor;
+  if (rounded === 0) {
+    return `${(0).toFixed(decimals)}%`;
+  }
+  const formatted = rounded.toFixed(decimals);
+  return rounded > 0 ? `+${formatted}%` : `${formatted}%`;
 }
 
 export function formatClockTime(epochMs: number): string {

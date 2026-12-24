@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { formatSignedPercent } from '../../format.ts';
 import { parseNonNegativeDecimal } from '../parseNumeric.ts';
 import { roundCash, roundShares } from '../rounding.ts';
 
@@ -33,5 +34,18 @@ describe('rounding and strict numeric parsing', () => {
     expect(parseNonNegativeDecimal('3,50.00')).toBeNull();
     expect(parseNonNegativeDecimal('NaN')).toBeNull();
     expect(parseNonNegativeDecimal('Infinity')).toBeNull();
+  });
+
+  it('test_formatSignedPercent_omitsSignForZeroAndPreservesNonZeroSigns', () => {
+    expect(formatSignedPercent(0, 1)).toBe('0.0%');
+    expect(formatSignedPercent(-0, 1)).toBe('0.0%');
+    expect(formatSignedPercent(0.0001, 1)).toBe('0.0%');
+    expect(formatSignedPercent(-0.0001, 1)).toBe('0.0%');
+    expect(formatSignedPercent(0.004, 0)).toBe('0%');
+    expect(formatSignedPercent(-0.004, 0)).toBe('0%');
+    expect(formatSignedPercent(0.015, 1)).toBe('+1.5%');
+    expect(formatSignedPercent(-0.015, 1)).toBe('-1.5%');
+    expect(formatSignedPercent(0.024, 0)).toBe('+2%');
+    expect(formatSignedPercent(-0.024, 0)).toBe('-2%');
   });
 });

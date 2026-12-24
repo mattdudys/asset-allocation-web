@@ -12,7 +12,7 @@ import type { PortfolioConfig } from './domain/types.ts';
 import { FinnhubQuoteProvider } from './quotes/finnhubProvider.ts';
 import { MockQuoteProvider } from './quotes/mockProvider.ts';
 import { resolveEffectivePrices } from './quotes/resolvePrices.ts';
-import type { QuoteError } from './quotes/types.ts';
+import type { ManualPrice, QuoteError } from './quotes/types.ts';
 import { getActiveAccount, type TabId } from './state/schema.ts';
 import type { BackupPayloadV2 } from './state/storage.ts';
 import { useAppState } from './state/useAppState.tsx';
@@ -47,7 +47,9 @@ export function App() {
   const [editorMode, setEditorMode] = useState<EditorMode | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [quoteErrors, setQuoteErrors] = useState<QuoteError[]>([]);
-  const abortRef = useRef<AbortController | null>(null);
+  const inFlightRef = useRef<{ controller: AbortController; provider: 'finnhub' | 'mock' } | null>(
+    null,
+  );
 
   const activeAccount = getActiveAccount(state);
   const portfolio = activeAccount?.portfolio ?? null;
@@ -61,18 +63,23 @@ export function App() {
   }, [portfolio, state.quotes, state.manualPrices, activeProvider]);
 
   const cancelRefresh = useCallback(() => {
-    abortRef.current?.abort();
-    abortRef.current = null;
+    inFlightRef.current?.controller.abort();
+    inFlightRef.current = null;
     setIsRefreshing(false);
   }, []);
 
   const refreshQuotes = useCallback(
-    async (targetPortfolio?: PortfolioConfig, providerOverride?: 'finnhub' | 'mock') => {
+    async (
+      targetPortfolio?: PortfolioConfig,
+      providerOverride?: 'finnhub' | 'mock',
+      manualPricesOverride?: Record<string, ManualPrice>,
+    ) => {
       const cfg = targetPortfolio ?? portfolio;
       const provId = providerOverride ?? activeProvider;
       if (!cfg) return;
 
-      const required = getRequiredTickers(cfg).filter((t) => !(t in state.manualPrices));
+      const activeManualPrices = manualPricesOverride ?? state.manualPrices;
+      const required = getRequiredTickers(cfg).filter((t) => !(t in activeManualPrices));
       if (required.length === 0) {
         setQuoteErrors([]);
         return;
@@ -83,27 +90,46 @@ export function App() {
         return;
       }
 
-      abortRef.current?.abort();
+      inFlightRef.current?.controller.abort();
       const controller = new AbortController();
-      abortRef.current = controller;
+      inFlightRef.current = { controller, provider: provId };
 
       setIsRefreshing(true);
       setQuoteErrors([]);
 
       const provider = provId === 'mock' ? new MockQuoteProvider() : new FinnhubQuoteProvider();
 
-      const res = await provider.fetchQuotes(
-        required,
-        state.settings.finnhubApiKey,
-        controller.signal,
-      );
+      let res;
+      try {
+        res = await provider.fetchQuotes(required, state.settings.finnhubApiKey, controller.signal);
+      } catch (err) {
+        if (inFlightRef.current?.controller === controller) {
+          inFlightRef.current = null;
+          setIsRefreshing(false);
+        }
+        if (controller.signal.aborted) {
+          return;
+        }
+        const detail = err instanceof Error ? err.message : 'Unexpected quote refresh error.';
+        setQuoteErrors([
+          {
+            ticker: required[0] ?? 'QUOTES',
+            code: 'NETWORK',
+            message: detail,
+          },
+        ]);
+        return;
+      }
+
+      if (inFlightRef.current?.controller === controller) {
+        inFlightRef.current = null;
+        setIsRefreshing(false);
+      }
 
       if (controller.signal.aborted) {
         return;
       }
 
-      abortRef.current = null;
-      setIsRefreshing(false);
       if (Object.keys(res.quotes).length > 0) {
         dispatch({ type: 'MERGE_QUOTES', quotes: res.quotes, provider: provId });
       }
@@ -112,9 +138,21 @@ export function App() {
     [portfolio, activeProvider, state.manualPrices, state.settings.finnhubApiKey, dispatch],
   );
 
-  // Clean up any in-flight refresh on unmount or provider change.
+  // Abort any in-flight refresh on unmount.
   useEffect(() => {
-    return () => abortRef.current?.abort();
+    return () => {
+      inFlightRef.current?.controller.abort();
+      inFlightRef.current = null;
+    };
+  }, []);
+
+  // Abort an in-flight refresh only if it belongs to a different provider than activeProvider.
+  useEffect(() => {
+    if (inFlightRef.current && inFlightRef.current.provider !== activeProvider) {
+      inFlightRef.current.controller.abort();
+      inFlightRef.current = null;
+      setIsRefreshing(false);
+    }
   }, [activeProvider]);
 
   const maybeRefreshForPortfolio = useCallback(
@@ -238,7 +276,7 @@ export function App() {
         restoredActive &&
         (backup.quoteProvider === 'mock' || state.settings.finnhubApiKey.trim())
       ) {
-        void refreshQuotes(restoredActive.portfolio, backup.quoteProvider);
+        void refreshQuotes(restoredActive.portfolio, backup.quoteProvider, backup.manualPrices);
       }
     },
     [cancelRefresh, dispatch, state.settings.finnhubApiKey, refreshQuotes],
@@ -376,6 +414,7 @@ export function App() {
               onOpenPriceOverride={(ticker) => setOverrideTicker(ticker)}
               onGoToSettings={goToSettings}
               onSwitchToMock={() => {
+                if (anyActiveSession) return;
                 cancelRefresh();
                 dispatch({ type: 'SET_QUOTE_PROVIDER', provider: 'mock' });
                 void refreshQuotes(portfolio, 'mock');
@@ -388,6 +427,7 @@ export function App() {
             key={activeAccount.id}
             portfolio={portfolio}
             effective={effective}
+            manualPrices={state.manualPrices}
             lockedBySession={activeSession !== null}
             onOpenPriceOverride={(ticker) => setOverrideTicker(ticker)}
             onEditAllocation={() => setEditorMode({ kind: 'edit', accountId: activeAccount.id })}
@@ -465,7 +505,12 @@ export function App() {
               cancelRefresh();
               setQuoteErrors([]);
             }
+            const remaining = state.accounts.filter((a) => a.id !== accountId);
+            const fallbackAccount = accountId === activeAccount.id ? remaining[0] : undefined;
             dispatch({ type: 'DELETE_ACCOUNT', accountId });
+            if (fallbackAccount) {
+              maybeRefreshForPortfolio(fallbackAccount.portfolio, activeProvider);
+            }
           }}
           onAddYamlAccount={handleAddYamlAccount}
           onAddDemoAccount={(name) => void handleAddDemoAccount(name)}

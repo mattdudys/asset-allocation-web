@@ -149,4 +149,45 @@ asset_classes:
     expect(zeroHeldYaml).toContain('holdings: {}');
     expect(zeroHeldYaml).toContain('cash_target: null');
   });
+
+  it('test_parsePortfolioYaml_rejectsDuplicateSiblingNamesButAllowsSameNameAcrossParents', () => {
+    const dupSibling = parsePortfolioYaml(`
+asset_classes:
+  - name: Equity
+    target_weight: 0.6
+    holdings: ["VTI"]
+  - name: equity
+    target_weight: 0.4
+    holdings: ["VXUS"]
+`);
+    expect(dupSibling.ok).toBe(false);
+
+    const dupNestedSibling = parsePortfolioYaml(`
+asset_classes:
+  - name: Equity
+    asset_classes:
+      - name: Core
+        target_weight: 0.5
+        holdings: ["VTI"]
+      - name: "core "
+        target_weight: 0.5
+        holdings: ["VXUS"]
+`);
+    expect(dupNestedSibling.ok).toBe(false);
+
+    const sameAcrossParents = parsePortfolioYaml(`
+asset_classes:
+  - name: Equity
+    asset_classes:
+      - name: Core
+        target_weight: 0.6
+        holdings: ["VTI"]
+  - name: Fixed Income
+    asset_classes:
+      - name: Core
+        target_weight: 0.4
+        holdings: ["BND"]
+`);
+    expect(sameAcrossParents.ok).toBe(true);
+  });
 });

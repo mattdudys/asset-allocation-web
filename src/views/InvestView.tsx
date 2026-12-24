@@ -479,7 +479,7 @@ export function InvestView({
                       if (!a) return null;
                       return (
                         <div
-                          key={b.path.join('/')}
+                          key={`${b.path.join('/')}-${idx}`}
                           className="flex items-center justify-between py-2.5"
                         >
                           <div className="min-w-0 pr-2">

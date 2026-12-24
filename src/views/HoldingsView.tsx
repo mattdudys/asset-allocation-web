@@ -134,7 +134,9 @@ function ShareRow({
               if (e.key === 'Enter') {
                 e.currentTarget.blur();
               } else if (e.key === 'Escape') {
-                setText(String(shares));
+                const reverted = String(latestSharesRef.current);
+                latestTextRef.current = reverted;
+                setText(reverted);
                 setError(null);
                 e.currentTarget.blur();
               }

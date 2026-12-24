@@ -182,11 +182,12 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
     ),
   );
   const levelRemainingPct = getLevelRemainingPct(draftNodes, currentParentId);
-  const levelIsExact = Math.abs(levelSumPct - 100) < LEVEL_WEIGHT_TOLERANCE_PCT;
+  const levelIsExact = Math.abs(levelRemainingPct) < LEVEL_WEIGHT_TOLERANCE_PCT;
   const levelParentName =
     focusedNode?.kind === 'group' ? focusedNode.name.trim() || '(unnamed)' : 'Total';
 
   const applyDraft = (next: DraftNode[]) => {
+    if (next === draftNodes) return;
     setDraftNodes(next);
     setIsDirty(true);
   };

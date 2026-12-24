@@ -3,6 +3,10 @@ import { isCompositeConfig, type AssetClassConfig, type PortfolioConfig } from '
 export const TARGET_WEIGHT_TOLERANCE = 0.001;
 
 export function validatePortfolioConfig(config: PortfolioConfig): string[] {
+  if (!config || typeof config !== 'object' || Array.isArray(config)) {
+    return ['Portfolio must be an object.'];
+  }
+
   const errors: string[] = [];
 
   if (!Number.isFinite(config.cashValue) || config.cashValue < 0) {
@@ -24,11 +28,29 @@ export function validatePortfolioConfig(config: PortfolioConfig): string[] {
   let totalTargetWeight = 0;
 
   const walk = (nodes: AssetClassConfig[], path: string[]) => {
+    const levelLabel = path.join(' / ') || 'root';
+    const seenNames = new Map<string, string>();
+    const duplicateNames = new Set<string>();
+
     for (const node of nodes) {
-      const trimmedName = node.name.trim();
+      if (!node || typeof node !== 'object' || Array.isArray(node)) {
+        errors.push(`Asset class entry at ${levelLabel} must be an object.`);
+        continue;
+      }
+
+      const rawName: unknown = node.name;
+      const trimmedName = typeof rawName === 'string' ? rawName.trim() : '';
       const nextPath = [...path, trimmedName || '(unnamed)'];
       if (!trimmedName) {
-        errors.push(`Asset class at ${path.join(' / ') || 'root'} must have a non-empty name.`);
+        errors.push(`Asset class at ${levelLabel} must have a non-empty name.`);
+      } else {
+        const nameKey = trimmedName.toLowerCase();
+        const existingName = seenNames.get(nameKey);
+        if (existingName !== undefined) {
+          duplicateNames.add(existingName);
+        } else {
+          seenNames.set(nameKey, trimmedName);
+        }
       }
 
       if (isCompositeConfig(node)) {
@@ -56,6 +78,10 @@ export function validatePortfolioConfig(config: PortfolioConfig): string[] {
         }
 
         for (const rawTicker of node.holdings) {
+          if (typeof rawTicker !== 'string') {
+            errors.push(`Invalid ticker in "${nextPath.join(' / ')}".`);
+            continue;
+          }
           const ticker = rawTicker.trim().toUpperCase();
           if (!ticker) {
             errors.push(`Empty ticker in "${nextPath.join(' / ')}".`);
@@ -69,16 +95,26 @@ export function validatePortfolioConfig(config: PortfolioConfig): string[] {
         }
       }
     }
+
+    if (duplicateNames.size > 0) {
+      errors.push(
+        `Duplicate asset class name(s) at ${levelLabel}: ${Array.from(duplicateNames).sort().join(', ')}.`,
+      );
+    }
   };
 
   walk(config.assetClasses, []);
 
-  for (const [ticker, shares] of Object.entries(config.holdings)) {
-    if (!ticker.trim()) {
-      errors.push('holdings contains an empty ticker symbol.');
-    }
-    if (!Number.isFinite(shares) || shares < 0) {
-      errors.push(`Share count for "${ticker}" must be a finite non-negative number.`);
+  if (!config.holdings || typeof config.holdings !== 'object' || Array.isArray(config.holdings)) {
+    errors.push('holdings must be an object mapping tickers to share counts.');
+  } else {
+    for (const [ticker, shares] of Object.entries(config.holdings)) {
+      if (!ticker.trim()) {
+        errors.push('holdings contains an empty ticker symbol.');
+      }
+      if (typeof shares !== 'number' || !Number.isFinite(shares) || shares < 0) {
+        errors.push(`Share count for "${ticker}" must be a finite non-negative number.`);
+      }
     }
   }
 

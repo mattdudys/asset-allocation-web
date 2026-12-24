@@ -331,7 +331,14 @@ export function loadAppState(): LoadStateResult {
   if (parsed.schemaVersion === 1) {
     let portfolio: PortfolioConfig | null = null;
     if (parsed.portfolio !== null && parsed.portfolio !== undefined) {
-      const errors = validatePortfolioConfig(parsed.portfolio as PortfolioConfig);
+      if (!isRecord(parsed.portfolio)) {
+        return {
+          status: 'corrupt',
+          message: 'Saved portfolio must be an object.',
+          redactedRaw: redactApiKey(raw),
+        };
+      }
+      const errors = validatePortfolioConfig(parsed.portfolio as unknown as PortfolioConfig);
       if (errors.length > 0) {
         return {
           status: 'corrupt',
@@ -339,7 +346,7 @@ export function loadAppState(): LoadStateResult {
           redactedRaw: redactApiKey(raw),
         };
       }
-      portfolio = parsed.portfolio as PortfolioConfig;
+      portfolio = parsed.portfolio as unknown as PortfolioConfig;
     }
 
     const accounts: Account[] = [];

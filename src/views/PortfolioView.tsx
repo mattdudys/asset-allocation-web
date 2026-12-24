@@ -5,10 +5,12 @@ import { buildPortfolio } from '../domain/portfolio.ts';
 import type { AssetClassSnapshot, PortfolioConfig } from '../domain/types.ts';
 import { formatCurrency, formatPercent, formatShares, formatSignedPercent } from '../format.ts';
 import type { EffectivePricesResult } from '../quotes/resolvePrices.ts';
+import type { ManualPrice } from '../quotes/types.ts';
 
 interface PortfolioViewProps {
   portfolio: PortfolioConfig;
   effective: EffectivePricesResult;
+  manualPrices: Record<string, ManualPrice>;
   lockedBySession: boolean;
   onOpenPriceOverride: (ticker: string) => void;
   onEditAllocation: () => void;
@@ -17,6 +19,7 @@ interface PortfolioViewProps {
 export function PortfolioView({
   portfolio,
   effective,
+  manualPrices,
   lockedBySession,
   onOpenPriceOverride,
   onEditAllocation,
@@ -104,15 +107,15 @@ export function PortfolioView({
 
   const { snapshot } = snapshotResult;
 
-  const renderNode = (node: AssetClassSnapshot) => {
-    const key = node.path.join(' / ');
+  const renderNode = (node: AssetClassSnapshot, idx = 0) => {
+    const key = `${node.path.join(' / ')}#${idx}`;
     const isCollapsed = collapsedPaths.has(key);
     const indentPx = Math.max(0, (node.depth - 1) * 12);
 
     if (node.depth === 0) {
       return (
         <div key={key} className="space-y-2.5">
-          {node.children.map((child) => renderNode(child))}
+          {node.children.map((child, childIdx) => renderNode(child, childIdx))}
         </div>
       );
     }
@@ -188,7 +191,13 @@ export function PortfolioView({
           {!isCollapsed && !node.isComposite && node.holdings.length > 0 && (
             <div className="mt-3 divide-y divide-slate-100 border-t border-slate-100 pt-1 dark:divide-slate-800 dark:border-slate-800">
               {node.holdings.map((h) => {
-                const isManual = effective.sources[h.ticker] === 'manual';
+                const manualEntry = manualPrices[h.ticker];
+                const hasValidManual =
+                  manualEntry !== undefined &&
+                  Number.isFinite(manualEntry.price) &&
+                  manualEntry.price > 0;
+                const isManual = effective.sources[h.ticker] === 'manual' || hasValidManual;
+                const displayPrice = h.price ?? (hasValidManual ? manualEntry.price : null);
                 return (
                   <div
                     key={h.ticker}
@@ -224,7 +233,7 @@ export function PortfolioView({
                         onClick={() => onOpenPriceOverride(h.ticker)}
                         className="mt-0.5 text-[11px] font-medium text-emerald-600 underline decoration-emerald-400/60 underline-offset-2 dark:text-emerald-400"
                       >
-                        {h.price !== null ? `${formatCurrency(h.price)}/sh` : 'Set price'}
+                        {displayPrice !== null ? `${formatCurrency(displayPrice)}/sh` : 'Set price'}
                       </button>
                     </div>
                   </div>
@@ -234,7 +243,9 @@ export function PortfolioView({
           )}
         </div>
 
-        {!isCollapsed && node.isComposite && node.children.map((child) => renderNode(child))}
+        {!isCollapsed &&
+          node.isComposite &&
+          node.children.map((child, childIdx) => renderNode(child, childIdx))}
       </div>
     );
   };

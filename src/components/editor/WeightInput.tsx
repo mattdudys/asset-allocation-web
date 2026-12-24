@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { parseNonNegativeDecimal } from '../../domain/parseNumeric.ts';
 
 interface WeightInputProps {
@@ -17,6 +17,9 @@ function formatWeightText(value: number): string {
 export function WeightInput({ value, label, onChange, invalid = false }: WeightInputProps) {
   const [focused, setFocused] = useState(false);
   const [text, setText] = useState(() => formatWeightText(value));
+  const initialValueRef = useRef(value);
+  const didEditRef = useRef(false);
+  const escapedRef = useRef(false);
 
   useEffect(() => {
     if (!focused) {
@@ -33,9 +36,13 @@ export function WeightInput({ value, label, onChange, invalid = false }: WeightI
         value={text}
         onFocus={(e) => {
           setFocused(true);
+          initialValueRef.current = value;
+          didEditRef.current = false;
+          escapedRef.current = false;
           e.currentTarget.select();
         }}
         onChange={(e) => {
+          didEditRef.current = true;
           const raw = e.target.value;
           setText(raw);
           if (raw.trim() === '') {
@@ -49,9 +56,19 @@ export function WeightInput({ value, label, onChange, invalid = false }: WeightI
         }}
         onBlur={() => {
           setFocused(false);
+          if (escapedRef.current) {
+            escapedRef.current = false;
+            return;
+          }
+          if (!didEditRef.current) {
+            setText(formatWeightText(value));
+            return;
+          }
           const parsed = parseNonNegativeDecimal(text);
           if (parsed !== null) {
-            onChange(parsed);
+            if (parsed !== value) {
+              onChange(parsed);
+            }
             setText(formatWeightText(parsed));
           } else {
             setText(formatWeightText(value));
@@ -61,7 +78,11 @@ export function WeightInput({ value, label, onChange, invalid = false }: WeightI
           if (e.key === 'Enter') {
             e.currentTarget.blur();
           } else if (e.key === 'Escape') {
-            setText(formatWeightText(value));
+            escapedRef.current = true;
+            if (initialValueRef.current !== value) {
+              onChange(initialValueRef.current);
+            }
+            setText(formatWeightText(initialValueRef.current));
             e.currentTarget.blur();
           }
         }}

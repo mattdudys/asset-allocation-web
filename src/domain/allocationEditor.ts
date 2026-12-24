@@ -2,7 +2,7 @@ import { roundCash, roundShares } from './rounding.ts';
 import { isCompositeConfig, type AssetClassConfig, type PortfolioConfig } from './types.ts';
 import { validatePortfolioConfig } from './validation.ts';
 
-export const LEVEL_WEIGHT_TOLERANCE_PCT = 0.05;
+export const LEVEL_WEIGHT_TOLERANCE_PCT = 0.005;
 
 export interface DraftLeafNode {
   readonly kind: 'leaf';
@@ -328,7 +328,7 @@ export function listMoveTargets(nodes: DraftNode[], excludeSubtreeId: string): M
   const walk = (level: DraftNode[], depth: number, path: string[]) => {
     for (const node of level) {
       if (node.kind !== 'group') continue;
-      if (node.id === excludeSubtreeId || subtreeContainsId(node, excludeSubtreeId)) {
+      if (node.id === excludeSubtreeId) {
         continue;
       }
       const nextPath = [...path, node.name.trim() || '(unnamed)'];

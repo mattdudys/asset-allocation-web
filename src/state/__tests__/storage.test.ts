@@ -245,4 +245,55 @@ describe('storage', () => {
     expect(trimmed).toHaveLength(MAX_HISTORY_ENTRIES);
     expect(trimmed.some((e) => e.id === 'active-1')).toBe(true);
   });
+
+  it('test_storage_rejectsMalformedPortfolioPayloadsWithoutThrowing', () => {
+    const malformedPortfolios: unknown[] = [
+      {
+        cashValue: 100,
+        cashTarget: 0,
+        assetClasses: [{ name: 'Equity', targetWeight: 1, holdings: ['VOO'] }],
+      },
+      {
+        cashValue: 100,
+        cashTarget: 0,
+        holdings: {},
+        assetClasses: [null],
+      },
+      {
+        cashValue: 100,
+        cashTarget: 0,
+        holdings: {},
+        assetClasses: [{ name: 'Equity', targetWeight: 1, holdings: [123] }],
+      },
+    ];
+
+    for (const portfolio of malformedPortfolios) {
+      const v2Raw = JSON.stringify({
+        schemaVersion: 2,
+        accounts: [
+          {
+            id: 'acct-bad',
+            name: 'Bad',
+            portfolio,
+            activeSession: null,
+            history: [],
+          },
+        ],
+        activeAccountId: 'acct-bad',
+      });
+      window.localStorage.setItem(STORAGE_KEY, v2Raw);
+      expect(loadAppState().status).toBe('corrupt');
+      expect(parseBackupJson(v2Raw).ok).toBe(false);
+    }
+
+    for (const nonObjectPortfolio of ['broken', 123, []]) {
+      const v1Raw = JSON.stringify({
+        schemaVersion: 1,
+        portfolio: nonObjectPortfolio,
+      });
+      window.localStorage.setItem(STORAGE_KEY, v1Raw);
+      expect(loadAppState().status).toBe('corrupt');
+      expect(parseBackupJson(v1Raw).ok).toBe(false);
+    }
+  });
 });

@@ -16,6 +16,14 @@ import { TARGET_WEIGHT_TOLERANCE } from './validation.ts';
 
 export const DEFAULT_MAX_BUY_ITERATIONS = 10_000;
 
+function cleanFloatNoise(value: number): number {
+  if (!Number.isFinite(value) || Math.abs(value) >= 1e9) {
+    return value;
+  }
+  const cleaned = Math.round(value * 1e6) / 1e6;
+  return cleaned === 0 ? 0 : cleaned;
+}
+
 export class IterationCapError extends Error {
   readonly ticker: string;
   readonly maxIterations: number;
@@ -76,7 +84,7 @@ export class Portfolio {
     if (this.cashTarget === null) {
       return this.cashValue;
     }
-    return Math.max(0, this.cashValue - this.cashTarget);
+    return Math.max(0, cleanFloatNoise(this.cashValue - this.cashTarget));
   }
 
   get investibleValue(): number {
@@ -97,8 +105,8 @@ export class Portfolio {
       if (transactions.length >= maxIterations) {
         throw new IterationCapError(tx.ticker, maxIterations);
       }
-      // Guard against tiny negative float residue like -1e-13 when excessCash === tx.price.
-      this.cashValue = Math.max(0, this.cashValue - tx.price);
+      // Guard against tiny float residue (e.g., -1e-13) when excessCash === tx.price.
+      this.cashValue = Math.max(0, cleanFloatNoise(this.cashValue - tx.price));
       transactions.push(tx);
     }
     return transactions;
@@ -253,14 +261,12 @@ export function computeBuyPlan(
     return a.ticker.localeCompare(b.ticker);
   });
 
-  const totalEstimatedSpend = roundCash(
-    orders.reduce((sum, order) => sum + order.estimatedAmount, 0),
-  );
-  const remainingCash = roundCash(Math.max(0, startingCash - totalEstimatedSpend));
+  const totalEstimatedSpend = roundCash(transactions.reduce((sum, tx) => sum + tx.price, 0));
+  const remainingCash = roundCash(portfolio.cashValue);
   const remainingExcessCash =
     config.cashTarget === null
       ? remainingCash
-      : roundCash(Math.max(0, remainingCash - config.cashTarget));
+      : roundCash(Math.max(0, cleanFloatNoise(remainingCash - config.cashTarget)));
 
   return {
     ok: true,

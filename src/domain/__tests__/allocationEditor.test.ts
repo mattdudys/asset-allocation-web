@@ -392,4 +392,139 @@ describe('allocationEditor relative-weight tree operations', () => {
       expect(validatePortfolioConfig(config)).toEqual([]);
     }
   });
+
+  it('test_listMoveTargets_includesAncestorsAndSiblingsOnDemoPortfolioAndMovesWork', () => {
+    const draft = configToDraft(DEMO_PORTFOLIO, makeSequentialIdFactory());
+    const equity = draft.find((n) => n.name === 'Equity');
+    expect(equity?.kind).toBe('group');
+    if (equity?.kind !== 'group') return;
+
+    const usEquity = equity.children.find((n) => n.name === 'US Equity');
+    const intlEquity = equity.children.find((n) => n.name === 'International Equity');
+    expect(usEquity?.kind).toBe('group');
+    expect(intlEquity?.kind).toBe('group');
+    if (usEquity?.kind !== 'group' || intlEquity?.kind !== 'group') return;
+
+    const usLargeCap = usEquity.children.find((n) => n.name === 'US Large Cap Blend');
+    expect(usLargeCap).toBeDefined();
+    if (!usLargeCap) return;
+
+    const leafTargets = listMoveTargets(draft, usLargeCap.id).map((t) => t.path.at(-1));
+    expect(leafTargets).toEqual([
+      'Total',
+      'Equity',
+      'US Equity',
+      'International Equity',
+      'Fixed Income',
+    ]);
+
+    const groupTargets = listMoveTargets(draft, usEquity.id).map((t) => t.path.at(-1));
+    expect(groupTargets).toEqual(['Total', 'Equity', 'International Equity', 'Fixed Income']);
+    expect(groupTargets).not.toContain('US Equity');
+    expect(groupTargets).not.toContain('US Large Cap Blend');
+
+    const movedToEquity = moveNode(draft, usLargeCap.id, equity.id);
+    const equityAfter = findNodeById(movedToEquity, equity.id);
+    const usAfter = findNodeById(movedToEquity, usEquity.id);
+    expect(
+      equityAfter?.kind === 'group' && equityAfter.children.some((c) => c.id === usLargeCap.id),
+    ).toBe(true);
+    expect(usAfter?.kind === 'group' && usAfter.children.some((c) => c.id === usLargeCap.id)).toBe(
+      false,
+    );
+
+    const movedToIntl = moveNode(draft, usLargeCap.id, intlEquity.id);
+    const intlAfter = findNodeById(movedToIntl, intlEquity.id);
+    const usAfterIntl = findNodeById(movedToIntl, usEquity.id);
+    expect(
+      intlAfter?.kind === 'group' && intlAfter.children.some((c) => c.id === usLargeCap.id),
+    ).toBe(true);
+    expect(
+      usAfterIntl?.kind === 'group' && usAfterIntl.children.some((c) => c.id === usLargeCap.id),
+    ).toBe(false);
+  });
+
+  it('test_validateDraftTree_flags100Point04DriftAtEachLevelWhileAllowing3WayConfigRoundTrip', () => {
+    const drifted: DraftNode[] = [
+      {
+        kind: 'group',
+        id: 'eq',
+        name: 'Equity',
+        relativeWeightPct: 60.02,
+        children: [
+          {
+            kind: 'group',
+            id: 'us',
+            name: 'US Equity',
+            relativeWeightPct: 70.02,
+            children: [
+              {
+                kind: 'leaf',
+                id: 'us-large',
+                name: 'US Large Cap',
+                relativeWeightPct: 50.02,
+                holdings: ['VOO'],
+              },
+              {
+                kind: 'leaf',
+                id: 'us-small',
+                name: 'US Small Cap',
+                relativeWeightPct: 50.02,
+                holdings: ['VIOV'],
+              },
+            ],
+          },
+          {
+            kind: 'leaf',
+            id: 'intl',
+            name: 'International Equity',
+            relativeWeightPct: 30.02,
+            holdings: ['VXUS'],
+          },
+        ],
+      },
+      {
+        kind: 'leaf',
+        id: 'fi',
+        name: 'Fixed Income',
+        relativeWeightPct: 40.02,
+        holdings: ['BND'],
+      },
+    ];
+
+    const driftedResult = validateDraftTree(drifted);
+    expect(driftedResult.valid).toBe(false);
+    expect(
+      driftedResult.issues.some((i) => i.levelParentId === null && i.message.includes('100.04%')),
+    ).toBe(true);
+    expect(
+      driftedResult.issues.some((i) => i.levelParentId === 'eq' && i.message.includes('100.04%')),
+    ).toBe(true);
+    expect(
+      driftedResult.issues.some((i) => i.levelParentId === 'us' && i.message.includes('100.04%')),
+    ).toBe(true);
+    expect(driftedResult.invalidNodeIds.has('eq')).toBe(true);
+    expect(driftedResult.invalidNodeIds.has('us')).toBe(true);
+
+    const threeWayDraft = configToDraft(
+      {
+        cashValue: 1000,
+        cashTarget: 0,
+        holdings: {},
+        assetClasses: [
+          {
+            name: 'Equity',
+            assetClasses: [
+              { name: 'Slice A', targetWeight: 0.2, holdings: ['VTI'] },
+              { name: 'Slice B', targetWeight: 0.2, holdings: ['VXUS'] },
+              { name: 'Slice C', targetWeight: 0.2, holdings: ['VOO'] },
+            ],
+          },
+          { name: 'Bonds', targetWeight: 0.4, holdings: ['BND'] },
+        ],
+      },
+      makeSequentialIdFactory(),
+    );
+    expect(validateDraftTree(threeWayDraft).valid).toBe(true);
+  });
 });
