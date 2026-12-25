@@ -346,7 +346,7 @@ export function App() {
   );
 
   return (
-    <div className="min-h-screen pb-24">
+    <div className="min-h-dvh pb-[var(--bottom-nav-height)]">
       <div aria-hidden="true" className="status-bar-shield" />
       <main className="mx-auto max-w-md px-4 pb-6 safe-top">
         {/* Global Account Switcher & Provider Utility Bar */}

@@ -139,7 +139,7 @@ export function InvestView({
     : [];
 
   return (
-    <div className={`space-y-4 ${showStickyCta ? 'pb-24' : ''}`}>
+    <div className={`space-y-4 ${showStickyCta ? 'pb-[var(--sticky-cta-height)]' : ''}`}>
       <header>
         <h1 className="text-2xl font-bold tracking-tight">Invest</h1>
       </header>
@@ -307,6 +307,15 @@ export function InvestView({
               ? ` · Updated ${formatClockTime(effective.oldestFetchedAt)}`
               : ''}
           </p>
+          {isRefreshing && (
+            <p
+              role="status"
+              className="mt-0.5 inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400"
+            >
+              <RefreshCw aria-hidden="true" className="h-3 w-3 motion-safe:animate-spin" />
+              Refreshing quotes…
+            </p>
+          )}
           {isStale && (
             <p className="mt-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-400">
               Quotes stale (&gt;15 min) — refresh before buying
@@ -386,8 +395,32 @@ export function InvestView({
         </section>
       )}
 
-      {/* Missing Required Tickers Guard */}
-      {!planResult.ok && planResult.reason === 'MISSING_PRICES' && (
+      {/* Missing Required Tickers Guard (suppressed with skeleton during initial refresh) */}
+      {!planResult.ok && planResult.reason === 'MISSING_PRICES' && isRefreshing && (
+        <section
+          role="status"
+          aria-label="Loading quotes"
+          className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900"
+        >
+          {[0, 1, 2].map((i) => (
+            <div
+              key={i}
+              className="flex items-center justify-between px-4 py-3.5 motion-safe:animate-pulse"
+            >
+              <div className="space-y-2">
+                <div className="h-4 w-28 rounded bg-slate-200 dark:bg-slate-800" />
+                <div className="h-3 w-36 rounded bg-slate-100 dark:bg-slate-800/70" />
+              </div>
+              <div className="space-y-2">
+                <div className="ml-auto h-4 w-12 rounded bg-slate-200 dark:bg-slate-800" />
+                <div className="ml-auto h-3 w-16 rounded bg-slate-100 dark:bg-slate-800/70" />
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {!planResult.ok && planResult.reason === 'MISSING_PRICES' && !isRefreshing && (
         <section className="space-y-2.5 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
           <div className="flex items-center gap-2 font-semibold">
             <AlertTriangle className="h-4 w-4 shrink-0" />
@@ -477,7 +510,11 @@ export function InvestView({
             </div>
           ) : (
             <>
-              <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
+              <div
+                className={`divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-opacity dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900 ${
+                  isRefreshing ? 'opacity-60' : ''
+                }`}
+              >
                 {planResult.plan.orders.map((order) => {
                   const isSell = order.side === 'sell';
                   return (
@@ -649,7 +686,7 @@ export function InvestView({
               type="button"
               disabled={!canStart}
               onClick={() => onStartSession(planResult.plan)}
-              className="flex min-h-[52px] w-full items-center justify-between rounded-2xl bg-emerald-700 px-5 text-white shadow-sm transition-colors hover:bg-emerald-800 disabled:opacity-40"
+              className="flex min-h-[52px] w-full items-center justify-between rounded-2xl bg-emerald-700 px-5 text-white shadow-sm transition hover:bg-emerald-800 active:scale-[0.98] disabled:opacity-40"
             >
               <span className="text-base font-bold">
                 {hasSellOrders ? 'Start Guided Rebalance' : 'Start Guided Buying'}

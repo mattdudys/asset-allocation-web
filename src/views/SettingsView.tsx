@@ -1,5 +1,6 @@
-import { useRef, useState, type ChangeEvent } from 'react';
-import { Download, Eye, EyeOff, Smartphone, Trash2, Upload } from 'lucide-react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { Download, Eye, EyeOff, RefreshCw, Smartphone, Trash2, Upload } from 'lucide-react';
+import { Badge } from '../components/Badge.tsx';
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
 import { formatCurrency, isIosStandalone } from '../format.ts';
 import { FinnhubQuoteProvider } from '../quotes/finnhubProvider.ts';
@@ -30,6 +31,7 @@ export function SettingsView({
   const { settings } = state;
   const [apiKeyDraft, setApiKeyDraft] = useState(settings.finnhubApiKey);
   const [showKey, setShowKey] = useState(false);
+  const [keySaved, setKeySaved] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [backupError, setBackupError] = useState<string | null>(null);
@@ -37,11 +39,25 @@ export function SettingsView({
   const [confirmDemo, setConfirmDemo] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+    };
+  }, []);
 
   const standalone = isIosStandalone();
 
   const handleSaveKey = () => {
-    onSetApiKey(apiKeyDraft);
+    if (apiKeyDraft !== settings.finnhubApiKey) {
+      onSetApiKey(apiKeyDraft);
+      setKeySaved(true);
+      if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+      savedTimerRef.current = setTimeout(() => setKeySaved(false), 2000);
+    } else {
+      onSetApiKey(apiKeyDraft);
+    }
     setTestResult(null);
   };
 
@@ -148,7 +164,14 @@ export function SettingsView({
       {/* Finnhub API Key */}
       <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold">Finnhub API Key</h2>
+          <div className="flex items-center gap-2">
+            <h2 className="text-sm font-semibold">Finnhub API Key</h2>
+            {keySaved && (
+              <Badge tone="emerald" variant="pill">
+                Saved
+              </Badge>
+            )}
+          </div>
           <a
             href="https://finnhub.io/"
             target="_blank"
@@ -169,6 +192,7 @@ export function SettingsView({
             value={apiKeyDraft}
             onChange={(e) => {
               setApiKeyDraft(e.target.value);
+              setKeySaved(false);
               setTestResult(null);
             }}
             onBlur={handleSaveKey}
@@ -191,8 +215,11 @@ export function SettingsView({
             type="button"
             disabled={testing}
             onClick={() => void handleTestKey()}
-            className="min-h-[44px] flex-1 rounded-xl bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+            className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
           >
+            {testing && (
+              <RefreshCw aria-hidden="true" className="h-3.5 w-3.5 motion-safe:animate-spin" />
+            )}
             {testing ? 'Testing…' : 'Test API Key'}
           </button>
           <button

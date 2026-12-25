@@ -167,10 +167,10 @@ test('mobile full flow: demo portfolio, sticky CTA with 7 tickers, copy/buy/relo
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Guided Buying' })).toBeVisible();
   await expect(page.getByText('Step 2 of 4')).toBeVisible();
-  await expect(page.getByRole('button', { name: /1\s*VTEB\s*✓/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /1\s*VTEB\s*completed/i })).toBeVisible();
 
   // 7. Tap VTEB pill -> Undo Buy -> confirm cash restored -> Mark Bought again -> Cancel session
-  await page.getByRole('button', { name: /1\s*VTEB\s*✓/ }).click();
+  await page.getByRole('button', { name: /1\s*VTEB\s*completed/i }).click();
   await expect(page.getByRole('button', { name: 'Undo Buy' })).toBeVisible();
   await page.getByRole('button', { name: 'Undo Buy' }).click();
   await expect(page.getByText('Cash est: $10,000.00')).toBeVisible();
