@@ -155,6 +155,16 @@ export function App() {
     }
   }, [activeProvider]);
 
+  useEffect(() => {
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.scrollTo === 'function' &&
+      !/jsdom/i.test(navigator.userAgent)
+    ) {
+      window.scrollTo(0, 0);
+    }
+  }, [activeTab]);
+
   const maybeRefreshForPortfolio = useCallback(
     (targetPortfolio: PortfolioConfig, provider: 'finnhub' | 'mock') => {
       const nextEffective = resolveEffectivePrices(
@@ -364,15 +374,26 @@ export function App() {
             <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-500 dark:text-slate-400" />
           </button>
 
-          <span
-            className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+          <button
+            type="button"
+            onClick={goToSettings}
+            aria-label={`${activeProvider === 'mock' ? 'Mock Quotes' : 'Finnhub Live'} — change quote provider`}
+            className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition active:scale-[0.98] ${
               activeProvider === 'mock'
-                ? 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                ? 'bg-slate-200 text-slate-700 hover:bg-slate-300/80 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                : 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200/80 dark:bg-emerald-950 dark:text-emerald-300 dark:hover:bg-emerald-900/70'
             }`}
           >
+            <span
+              aria-hidden="true"
+              className={`h-2 w-2 shrink-0 rounded-full ${
+                activeProvider === 'mock'
+                  ? 'bg-slate-500 dark:bg-slate-400'
+                  : 'bg-emerald-600 dark:bg-emerald-400'
+              }`}
+            />
             {activeProvider === 'mock' ? 'Mock Quotes' : 'Finnhub Live'}
-          </span>
+          </button>
         </div>
 
         {storageError && <StorageBanner message={storageError} onDismiss={dismissStorageError} />}
@@ -453,7 +474,11 @@ export function App() {
         )}
 
         {activeTab === 'history' && (
-          <HistoryView key={activeAccount.id} history={activeAccount.history} />
+          <HistoryView
+            key={activeAccount.id}
+            history={activeAccount.history}
+            onGoToInvest={() => setActiveTab('invest')}
+          />
         )}
 
         {activeTab === 'settings' && (

@@ -12,7 +12,7 @@ export function CorruptRecoveryView({ issue, onReset }: CorruptRecoveryViewProps
 
   if (issue.status === 'future_version') {
     return (
-      <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center p-6">
+      <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-center p-6">
         <div className="space-y-4 rounded-2xl border border-amber-300 bg-white p-5 shadow-sm dark:border-amber-800 dark:bg-slate-900">
           <div className="flex items-center gap-2 text-amber-700 dark:text-amber-400">
             <AlertTriangle className="h-5 w-5" />
@@ -41,7 +41,7 @@ export function CorruptRecoveryView({ issue, onReset }: CorruptRecoveryViewProps
   };
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center p-5">
+    <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-center p-5">
       <div className="space-y-4 rounded-2xl border border-rose-200 bg-white p-5 shadow-sm dark:border-rose-900 dark:bg-slate-900">
         <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400">
           <AlertTriangle className="h-5 w-5" />

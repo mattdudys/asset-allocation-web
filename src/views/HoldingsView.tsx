@@ -5,7 +5,7 @@ import { YamlImportPanel } from '../components/YamlImportPanel.tsx';
 import { parseNonNegativeDecimal } from '../domain/parseNumeric.ts';
 import { isCompositeConfig, type AssetClassConfig, type PortfolioConfig } from '../domain/types.ts';
 import { serializePortfolioYaml } from '../domain/yaml.ts';
-import { formatShares, slugifyFilename } from '../format.ts';
+import { slugifyFilename } from '../format.ts';
 
 interface HoldingsViewProps {
   accountName: string;
@@ -240,7 +240,7 @@ export function HoldingsView({
         >
           <p className="text-xs text-slate-500 dark:text-slate-400">
             Tap any share count to reconcile against your brokerage. Total tickers:{' '}
-            {formatShares(holdingsList.length)}
+            {holdingsList.length}
           </p>
           <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
             {holdingsList.map((meta) => (

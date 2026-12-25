@@ -16,7 +16,7 @@ export function OnboardingView({ onImportYaml, onLoadDemo, onBuildVisually }: On
   const standalone = isIosStandalone();
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-md flex-col justify-between px-5 pb-10 safe-top">
+    <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-between px-5 pb-10 safe-top">
       <div className="space-y-6 pt-6">
         <header className="space-y-1.5 text-center">
           <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-900 shadow-sm dark:bg-emerald-500/20">

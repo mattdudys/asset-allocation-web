@@ -359,7 +359,7 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
   // Create Mode Step 1: Starter Template Picker
   if (step === 'template' && isCreate) {
     return (
-      <div className="min-h-screen bg-slate-50 pb-10 dark:bg-slate-950">
+      <div className="min-h-dvh bg-slate-50 pb-10 dark:bg-slate-950">
         <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95 safe-top">
           <div className="mx-auto flex max-w-md items-center justify-between gap-2 px-4 pb-3">
             <button
@@ -415,7 +415,7 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-12 dark:bg-slate-950">
+    <div className="min-h-dvh bg-slate-50 pb-12 dark:bg-slate-950">
       {/* Sticky Top Header Bar */}
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95 safe-top">
         <div className="mx-auto flex max-w-md items-center justify-between gap-1.5 px-3 pb-2.5">

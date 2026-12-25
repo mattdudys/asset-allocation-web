@@ -291,7 +291,7 @@ test('mobile full flow: demo portfolio, sticky CTA with 7 tickers, copy/buy/relo
   await expectNoHorizontalOverflow(page);
 
   await nav.getByRole('button', { name: 'History' }).click();
-  await expect(page.getByText('No purchases logged yet.')).toBeVisible();
+  await expect(page.getByText('No trades logged yet')).toBeVisible();
 
   await switcherPill.click();
   await page
