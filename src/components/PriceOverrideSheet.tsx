@@ -99,6 +99,8 @@ export function PriceOverrideSheet({
             }}
             placeholder="e.g. 542.30"
             autoFocus
+            aria-invalid={Boolean(error) || undefined}
+            aria-describedby={error ? 'override-price-error' : undefined}
             className="min-h-[48px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 text-base tabular-nums outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800"
           />
         </div>
@@ -149,7 +151,15 @@ export function PriceOverrideSheet({
           </div>
         )}
 
-        {error && <p className="text-sm text-rose-600 dark:text-rose-400">{error}</p>}
+        {error && (
+          <p
+            id="override-price-error"
+            role="alert"
+            className="text-sm text-rose-600 dark:text-rose-400"
+          >
+            {error}
+          </p>
+        )}
 
         <div className="flex flex-col gap-2 pt-1">
           <button

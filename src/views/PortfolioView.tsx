@@ -138,6 +138,7 @@ export function PortfolioView({
       >
         <button
           type="button"
+          aria-expanded={!isCollapsed}
           onClick={() => toggleCollapse(key)}
           className="w-full space-y-2 text-left"
         >

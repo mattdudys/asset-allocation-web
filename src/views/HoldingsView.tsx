@@ -118,6 +118,8 @@ function ShareRow({
             type="text"
             inputMode="decimal"
             aria-label={`${meta.ticker} shares`}
+            aria-invalid={Boolean(error) || undefined}
+            aria-describedby={error ? `share-error-${meta.ticker}` : undefined}
             disabled={disabled}
             value={text}
             onChange={(e) => {
@@ -141,7 +143,13 @@ function ShareRow({
         </div>
       </div>
       {error && (
-        <p className="mt-1 text-right text-[11px] text-rose-600 dark:text-rose-400">{error}</p>
+        <p
+          id={`share-error-${meta.ticker}`}
+          role="alert"
+          className="mt-1 text-right text-[11px] text-rose-600 dark:text-rose-400"
+        >
+          {error}
+        </p>
       )}
       {quoteNeededHint && (
         <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-400">
@@ -191,11 +199,19 @@ export function HoldingsView({
       <h1 className="text-2xl font-bold tracking-tight">Holdings</h1>
 
       {/* Segmented control: Holdings | YAML (v1 Option B) */}
-      <div className="grid grid-cols-2 rounded-xl bg-slate-200/80 p-1 dark:bg-slate-800">
+      <div
+        role="tablist"
+        aria-label="Holdings view"
+        className="grid grid-cols-2 rounded-xl bg-slate-200/80 p-1 dark:bg-slate-800"
+      >
         {(['holdings', 'yaml'] as const).map((id) => (
           <button
             key={id}
+            id={`holdings-tab-${id}`}
             type="button"
+            role="tab"
+            aria-selected={segment === id}
+            aria-controls={`holdings-panel-${id}`}
             onClick={() => setSegment(id)}
             className={`min-h-[44px] rounded-lg text-xs font-semibold transition-colors ${
               segment === id
@@ -216,7 +232,12 @@ export function HoldingsView({
       )}
 
       {segment === 'holdings' ? (
-        <section className="space-y-2">
+        <section
+          role="tabpanel"
+          id="holdings-panel-holdings"
+          aria-labelledby="holdings-tab-holdings"
+          className="space-y-2"
+        >
           <p className="text-xs text-slate-500 dark:text-slate-400">
             Tap any share count to reconcile against your brokerage. Total tickers:{' '}
             {formatShares(holdingsList.length)}
@@ -234,7 +255,12 @@ export function HoldingsView({
           </div>
         </section>
       ) : (
-        <div className="space-y-5">
+        <div
+          role="tabpanel"
+          id="holdings-panel-yaml"
+          aria-labelledby="holdings-tab-yaml"
+          className="space-y-5"
+        >
           <section className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
             <h2 className="text-sm font-semibold">Export {accountName} (YAML)</h2>
             <textarea

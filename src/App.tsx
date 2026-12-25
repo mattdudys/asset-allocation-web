@@ -353,7 +353,7 @@ export function App() {
         <div className="mb-3 flex items-center justify-between gap-2">
           <button
             type="button"
-            aria-label="Switch account"
+            aria-label={`Switch account, current: ${activeAccount.name}`}
             onClick={() => setShowAccountSheet(true)}
             className="inline-flex min-h-[44px] max-w-[220px] items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-sm transition-colors hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
           >

@@ -2,6 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { AlertTriangle, ChevronDown, ChevronRight, KeyRound, RefreshCw, X } from 'lucide-react';
 import { Badge } from '../components/Badge.tsx';
 import { BandBar } from '../components/BandBar.tsx';
+import { ToggleSwitch } from '../components/ToggleSwitch.tsx';
 import { parseNonNegativeDecimal } from '../domain/parseNumeric.ts';
 import { computeBuyPlan } from '../domain/portfolio.ts';
 import { getRequiredTickers } from '../domain/requiredTickers.ts';
@@ -160,6 +161,8 @@ export function InvestView({
                 type="text"
                 inputMode="decimal"
                 value={cashText}
+                aria-invalid={Boolean(cashError) || undefined}
+                aria-describedby={cashError ? 'cash-error' : undefined}
                 onChange={(e) => {
                   setCashText(e.target.value);
                   setCashError(null);
@@ -193,6 +196,8 @@ export function InvestView({
                   type="text"
                   inputMode="decimal"
                   value={targetText}
+                  aria-invalid={Boolean(cashError) || undefined}
+                  aria-describedby={cashError ? 'cash-error' : undefined}
                   onChange={(e) => {
                     setTargetText(e.target.value);
                     setCashError(null);
@@ -202,7 +207,11 @@ export function InvestView({
               )}
             </div>
 
-            {cashError && <p className="text-xs text-rose-600 dark:text-rose-400">{cashError}</p>}
+            {cashError && (
+              <p id="cash-error" role="alert" className="text-xs text-rose-600 dark:text-rose-400">
+                {cashError}
+              </p>
+            )}
 
             <div className="flex gap-2">
               <button
@@ -453,7 +462,7 @@ export function InvestView({
         <section className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <label
             htmlFor="rebalance-toggle"
-            className="flex cursor-pointer items-start justify-between gap-3"
+            className="flex cursor-pointer items-center justify-between gap-3"
           >
             <span className="min-w-0">
               <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -463,12 +472,10 @@ export function InvestView({
                 Trim overweight sellable asset classes back to target to fund underweight buys.
               </span>
             </span>
-            <input
+            <ToggleSwitch
               id="rebalance-toggle"
-              type="checkbox"
               checked={rebalanceEnabled}
-              onChange={(e) => setRebalanceEnabled(e.target.checked)}
-              className="mt-0.5 h-5 w-5 shrink-0 rounded border-slate-300 accent-violet-600"
+              onChange={setRebalanceEnabled}
             />
           </label>
           {overweightSellableLeaves.length > 0 && !rebalanceEnabled && (
@@ -609,6 +616,8 @@ export function InvestView({
               <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
                 <button
                   type="button"
+                  aria-expanded={showBeforeAfter}
+                  aria-controls="before-after-allocation"
                   onClick={() => setShowBeforeAfter((v) => !v)}
                   className="flex min-h-[44px] w-full items-center justify-between px-4 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-offset-[-2px] dark:text-slate-200 dark:hover:bg-slate-800/60"
                 >
@@ -620,7 +629,10 @@ export function InvestView({
                   )}
                 </button>
                 {showBeforeAfter && (
-                  <div className="divide-y divide-slate-100 border-t border-slate-100 px-4 text-xs tabular-nums dark:divide-slate-800 dark:border-slate-800">
+                  <div
+                    id="before-after-allocation"
+                    className="divide-y divide-slate-100 border-t border-slate-100 px-4 text-xs tabular-nums dark:divide-slate-800 dark:border-slate-800"
+                  >
                     {beforeLeaves.map((b, idx) => {
                       const a = afterLeaves[idx];
                       if (!a) return null;

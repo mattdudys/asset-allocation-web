@@ -30,6 +30,9 @@ export function BottomNav({ activeTab, onSelect, hasActiveSession }: BottomNavPr
               type="button"
               onClick={() => onSelect(id)}
               aria-current={active ? 'page' : undefined}
+              aria-label={
+                id === 'invest' && hasActiveSession ? 'Invest (active session)' : undefined
+              }
               className={`relative flex min-h-[48px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] font-medium whitespace-nowrap transition active:scale-[0.96] ${
                 active
                   ? 'text-emerald-700 dark:text-emerald-400'
@@ -44,7 +47,7 @@ export function BottomNav({ activeTab, onSelect, hasActiveSession }: BottomNavPr
                 <Icon className="h-5 w-5" strokeWidth={active ? 2.4 : 1.9} />
                 {id === 'invest' && hasActiveSession && (
                   <span
-                    aria-label="Active buying session"
+                    aria-hidden="true"
                     className="absolute right-2 top-0 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500 dark:border-slate-900"
                   />
                 )}

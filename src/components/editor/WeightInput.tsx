@@ -33,6 +33,7 @@ export function WeightInput({ value, label, onChange, invalid = false }: WeightI
         type="text"
         inputMode="decimal"
         aria-label={label}
+        aria-invalid={invalid || undefined}
         value={text}
         onFocus={(e) => {
           setFocused(true);

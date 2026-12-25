@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { Badge } from '../components/Badge.tsx';
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
+import { ToggleSwitch } from '../components/ToggleSwitch.tsx';
 import { FullTreePreviewModal } from '../components/editor/FullTreePreviewModal.tsx';
 import { NodeActionsSheet } from '../components/editor/NodeActionsSheet.tsx';
 import { WeightInput } from '../components/editor/WeightInput.tsx';
@@ -443,8 +444,10 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
             <button
               type="button"
               onClick={handleSave}
-              disabled={!validation.valid}
-              className="inline-flex min-h-[44px] items-center rounded-xl bg-emerald-700 px-3 text-xs font-semibold text-white shadow-sm hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-45"
+              aria-disabled={!validation.valid}
+              className={`inline-flex min-h-[44px] items-center rounded-xl bg-emerald-700 px-3 text-xs font-semibold text-white shadow-sm hover:bg-emerald-800 ${
+                !validation.valid ? 'opacity-50' : ''
+              }`}
             >
               {isCreate ? 'Create' : 'Save'}
             </button>
@@ -512,6 +515,8 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
           <div className="rounded-2xl border border-rose-300 bg-rose-50/90 p-3 text-xs text-rose-900 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">
             <button
               type="button"
+              aria-expanded={showIssuesList}
+              aria-controls="editor-validation-issues"
               onClick={() => setShowIssuesList((v) => !v)}
               className="flex w-full items-center justify-between gap-2 text-left font-semibold"
             >
@@ -523,7 +528,10 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
               <span className="shrink-0 underline">{showIssuesList ? 'Hide' : 'Show'}</span>
             </button>
             {showIssuesList && (
-              <ul className="mt-2 space-y-1.5 border-t border-rose-200 pt-2 dark:border-rose-900/70">
+              <ul
+                id="editor-validation-issues"
+                className="mt-2 space-y-1.5 border-t border-rose-200 pt-2 dark:border-rose-900/70"
+              >
                 {validation.issues.map((issue, idx) => (
                   <li key={`${issue.levelParentId ?? 'root'}-${idx}`}>
                     <button
@@ -616,7 +624,11 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
               </div>
             </div>
 
-            {metaError && <p className="text-xs text-rose-600 dark:text-rose-400">{metaError}</p>}
+            {metaError && (
+              <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">
+                {metaError}
+              </p>
+            )}
           </section>
         )}
 
@@ -662,17 +674,8 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
 
               <label
                 htmlFor="leaf-allow-sell"
-                className="flex cursor-pointer items-start gap-2.5 border-t border-slate-100 pt-3 dark:border-slate-800"
+                className="flex cursor-pointer items-center justify-between gap-3 border-t border-slate-100 pt-3 dark:border-slate-800"
               >
-                <input
-                  id="leaf-allow-sell"
-                  type="checkbox"
-                  checked={activeLeaf.allowSell === true}
-                  onChange={(e) =>
-                    applyDraft(updateLeafAllowSell(draftNodes, activeLeaf.id, e.target.checked))
-                  }
-                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-violet-600"
-                />
                 <span className="min-w-0">
                   <span className="block text-xs font-semibold text-slate-800 dark:text-slate-100">
                     Allow selling to rebalance
@@ -681,6 +684,13 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                     When Rebalance is on, overweight shares can be sold to buy underweight holdings.
                   </span>
                 </span>
+                <ToggleSwitch
+                  id="leaf-allow-sell"
+                  checked={activeLeaf.allowSell === true}
+                  onChange={(checked) =>
+                    applyDraft(updateLeafAllowSell(draftNodes, activeLeaf.id, checked))
+                  }
+                />
               </label>
             </section>
 
@@ -908,7 +918,14 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
 
               {/* 100% Level Progress Bar */}
               <div className="space-y-1">
-                <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                <div
+                  role="progressbar"
+                  aria-label="Level weight total"
+                  aria-valuenow={Math.round(levelSumPct)}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
+                >
                   <div
                     className={`h-full rounded-full transition-all ${
                       levelIsExact
@@ -941,25 +958,21 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                       htmlFor="group-allow-sell"
                       className="flex cursor-pointer items-center justify-between gap-2 border-t border-slate-100 pt-2.5 dark:border-slate-800"
                     >
-                      <span className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200">
-                        <input
-                          id="group-allow-sell"
-                          type="checkbox"
-                          checked={allSellable}
-                          onChange={() =>
-                            applyDraft(
-                              setSubtreeAllowSell(draftNodes, focusedNode.id, !allSellable),
-                            )
-                          }
-                          className="h-4 w-4 shrink-0 rounded border-slate-300 accent-violet-600"
-                        />
-                        Allow selling in this group
+                      <span className="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200">
+                        <span>Allow selling in this group</span>
+                        {partial && (
+                          <Badge tone="violet" variant="tag" className="tabular-nums">
+                            {summary.sellableCount}/{summary.totalLeafCount} asset classes
+                          </Badge>
+                        )}
                       </span>
-                      {partial && (
-                        <Badge tone="violet" variant="tag" className="tabular-nums">
-                          {summary.sellableCount}/{summary.totalLeafCount} asset classes
-                        </Badge>
-                      )}
+                      <ToggleSwitch
+                        id="group-allow-sell"
+                        checked={allSellable}
+                        onChange={() =>
+                          applyDraft(setSubtreeAllowSell(draftNodes, focusedNode.id, !allSellable))
+                        }
+                      />
                     </label>
                   );
                 })()}
@@ -1143,6 +1156,12 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                             {formatPercent(effective)} of total
                           </p>
                         </div>
+                        {!selectMode && (
+                          <ChevronRight
+                            aria-hidden="true"
+                            className="h-4 w-4 shrink-0 text-slate-500 dark:text-slate-400"
+                          />
+                        )}
                       </button>
 
                       {!selectMode && (

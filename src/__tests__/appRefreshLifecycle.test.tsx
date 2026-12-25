@@ -296,7 +296,11 @@ describe('App quote refresh lifecycle', () => {
     });
 
     await act(async () => {
-      findButtonByAriaLabel(container, 'Switch account').click();
+      const switcherBtn = container.querySelector('button[aria-label^="Switch account"]');
+      if (!(switcherBtn instanceof HTMLButtonElement)) {
+        throw new Error('Switch account button not found');
+      }
+      switcherBtn.click();
     });
 
     await act(async () => {

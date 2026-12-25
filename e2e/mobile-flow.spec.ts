@@ -218,7 +218,7 @@ test('mobile full flow: demo portfolio, sticky CTA with 7 tickers, copy/buy/relo
   const vooInput = page.getByLabel('VOO shares');
   await vooInput.fill('55');
   await vooInput.blur();
-  await page.getByRole('button', { name: 'YAML Import / Export' }).click();
+  await page.getByRole('tab', { name: 'YAML Import / Export' }).click();
   await expectInputsPreventIosZoom(page);
   const exportedYaml = await page.locator('textarea[readonly]').inputValue();
   expect(exportedYaml).toContain('VOO: 55');
@@ -421,7 +421,7 @@ test('v1.3 visual allocation editor: build visually, relative weights, wrap/move
 
   const nav = page.getByRole('navigation', { name: 'Primary navigation' });
   await nav.getByRole('button', { name: 'Holdings' }).click();
-  await page.getByRole('button', { name: 'YAML Import / Export' }).click();
+  await page.getByRole('tab', { name: 'YAML Import / Export' }).click();
   const createdYaml = await page.locator('textarea[readonly]').inputValue();
   expect(createdYaml).toContain('target_weight: 0.63');
   expect(createdYaml).toContain('target_weight: 0.27');

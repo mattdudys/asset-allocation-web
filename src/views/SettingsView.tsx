@@ -132,7 +132,7 @@ export function SettingsView({
       {/* Quote Provider */}
       <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <h2 className="text-sm font-semibold">Quote Provider</h2>
-        <div className="grid grid-cols-2 gap-2">
+        <div role="radiogroup" aria-label="Quote Provider" className="grid grid-cols-2 gap-2">
           {(
             [
               { id: 'finnhub', label: 'Finnhub (Live)' },
@@ -142,6 +142,8 @@ export function SettingsView({
             <button
               key={id}
               type="button"
+              role="radio"
+              aria-checked={settings.quoteProvider === id}
               disabled={hasAnyActiveSession}
               onClick={() => onSetQuoteProvider(id)}
               className={`min-h-[44px] rounded-xl border px-3 text-xs font-semibold transition-colors disabled:opacity-50 ${
