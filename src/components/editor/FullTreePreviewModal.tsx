@@ -6,6 +6,7 @@ import {
   type DraftValidationResult,
 } from '../../domain/allocationEditor.ts';
 import { formatPercent } from '../../format.ts';
+import { BottomSheet } from '../BottomSheet.tsx';
 
 interface FullTreePreviewModalProps {
   nodes: DraftNode[];
@@ -113,18 +114,18 @@ export function FullTreePreviewModal({
     });
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 backdrop-blur-[2px]"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="tree-preview-title"
-      onClick={onClose}
+    <BottomSheet
+      labelledBy="tree-preview-title"
+      onClose={onClose}
+      showHandle={false}
+      panelClassName="flex flex-col overflow-hidden bg-slate-50 dark:bg-slate-950"
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[85vh] w-full max-w-md flex-col rounded-t-3xl bg-slate-50 shadow-2xl dark:bg-slate-950 safe-bottom"
-      >
-        <div className="flex items-center justify-between border-b border-slate-200 bg-white px-5 py-3.5 rounded-t-3xl dark:border-slate-800 dark:bg-slate-900">
+      <div className="rounded-t-3xl border-b border-slate-200 bg-white px-5 pb-3.5 pt-2.5 dark:border-slate-800 dark:bg-slate-900">
+        <div
+          aria-hidden="true"
+          className="mx-auto mb-2.5 h-1 w-10 shrink-0 rounded-full bg-slate-300 dark:bg-slate-700"
+        />
+        <div className="flex items-center justify-between">
           <div>
             <h2 id="tree-preview-title" className="text-base font-semibold">
               Full Tree Preview
@@ -142,29 +143,29 @@ export function FullTreePreviewModal({
             <X className="h-5 w-5" />
           </button>
         </div>
-
-        <div className="flex-1 space-y-1.5 overflow-y-auto p-4 pb-8">
-          <button
-            type="button"
-            onClick={() => {
-              onJumpToNode(null);
-              onClose();
-            }}
-            className="flex min-h-[42px] w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
-          >
-            <span>Total Portfolio</span>
-            <span className="tabular-nums text-emerald-700 dark:text-emerald-400">100%</span>
-          </button>
-
-          {nodes.length === 0 ? (
-            <p className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">
-              No asset classes yet.
-            </p>
-          ) : (
-            renderLevel(nodes, 0)
-          )}
-        </div>
       </div>
-    </div>
+
+      <div className="flex-1 space-y-1.5 overflow-y-auto p-4 safe-bottom-sheet">
+        <button
+          type="button"
+          onClick={() => {
+            onJumpToNode(null);
+            onClose();
+          }}
+          className="flex min-h-[42px] w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
+        >
+          <span>Total Portfolio</span>
+          <span className="tabular-nums text-emerald-700 dark:text-emerald-400">100%</span>
+        </button>
+
+        {nodes.length === 0 ? (
+          <p className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+            No asset classes yet.
+          </p>
+        ) : (
+          renderLevel(nodes, 0)
+        )}
+      </div>
+    </BottomSheet>
   );
 }

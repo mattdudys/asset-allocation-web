@@ -6,6 +6,7 @@ import { formatCurrency } from '../format.ts';
 import { resolveEffectivePrices } from '../quotes/resolvePrices.ts';
 import type { ManualPrice, Quote } from '../quotes/types.ts';
 import type { Account } from '../state/schema.ts';
+import { BottomSheet } from './BottomSheet.tsx';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
 import { YamlImportPanel } from './YamlImportPanel.tsx';
 
@@ -80,17 +81,8 @@ export function AccountSwitcherSheet({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 backdrop-blur-[2px]"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="accounts-sheet-title"
-      onClick={onClose}
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-5 pb-8 shadow-2xl dark:bg-slate-900 safe-bottom"
-      >
+    <>
+      <BottomSheet labelledBy="accounts-sheet-title" onClose={onClose}>
         {mode === 'list' ? (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
@@ -329,7 +321,7 @@ export function AccountSwitcherSheet({
             </div>
           </div>
         )}
-      </div>
+      </BottomSheet>
 
       {deletingAccount && (
         <ConfirmDialog
@@ -353,6 +345,6 @@ export function AccountSwitcherSheet({
           onCancel={() => setDeletingAccount(null)}
         />
       )}
-    </div>
+    </>
   );
 }

@@ -1,3 +1,6 @@
+import { useRef } from 'react';
+import { useModalBehavior } from './useModalBehavior.ts';
+
 interface ConfirmDialogProps {
   title: string;
   description: string;
@@ -15,17 +18,25 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  useModalBehavior(panelRef, onCancel);
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-[2px] animate-backdrop-in"
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-title"
-      onClick={onCancel}
+      onClick={(e) => {
+        e.stopPropagation();
+        onCancel();
+      }}
     >
       <div
+        ref={panelRef}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-5 shadow-2xl dark:bg-slate-900"
+        className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-5 shadow-2xl outline-none dark:bg-slate-900 animate-dialog-in"
       >
         <div className="space-y-1.5">
           <h2 id="confirm-title" className="text-base font-semibold">
