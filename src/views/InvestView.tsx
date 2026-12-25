@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { AlertTriangle, ChevronDown, ChevronRight, KeyRound, RefreshCw, X } from 'lucide-react';
 import { Badge } from '../components/Badge.tsx';
+import { BandBar } from '../components/BandBar.tsx';
 import { parseNonNegativeDecimal } from '../domain/parseNumeric.ts';
 import { computeBuyPlan } from '../domain/portfolio.ts';
 import { getRequiredTickers } from '../domain/requiredTickers.ts';
@@ -587,35 +588,45 @@ export function InvestView({
                       const a = afterLeaves[idx];
                       if (!a) return null;
                       return (
-                        <div
-                          key={`${b.path.join('/')}-${idx}`}
-                          className="flex items-center justify-between py-2.5"
-                        >
-                          <div className="min-w-0 pr-2">
-                            <p className="truncate font-medium text-slate-800 dark:text-slate-200">
-                              {b.name}
-                            </p>
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                              Target {formatPercent(b.targetWeight)}
-                            </p>
+                        <div key={`${b.path.join('/')}-${idx}`} className="space-y-1.5 py-2.5">
+                          <div className="flex items-center justify-between">
+                            <div className="min-w-0 pr-2">
+                              <p className="truncate font-medium text-slate-800 dark:text-slate-200">
+                                {b.name}
+                              </p>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                Target {formatPercent(b.targetWeight)}
+                              </p>
+                            </div>
+                            <div className="shrink-0 text-right">
+                              <span className="text-slate-500 dark:text-slate-400">
+                                {formatPercent(b.actualWeight)}
+                              </span>
+                              <span className="mx-1 text-slate-500 dark:text-slate-400">→</span>
+                              <span
+                                className={
+                                  a.underweight
+                                    ? 'font-semibold text-amber-700 dark:text-amber-400'
+                                    : a.overweight
+                                      ? 'font-semibold text-rose-600 dark:text-rose-400'
+                                      : 'font-semibold text-emerald-700 dark:text-emerald-400'
+                                }
+                              >
+                                {formatPercent(a.actualWeight)}
+                              </span>
+                            </div>
                           </div>
-                          <div className="shrink-0 text-right">
-                            <span className="text-slate-500 dark:text-slate-400">
-                              {formatPercent(b.actualWeight)}
-                            </span>
-                            <span className="mx-1 text-slate-500 dark:text-slate-400">→</span>
-                            <span
-                              className={
-                                a.underweight
-                                  ? 'font-semibold text-amber-700 dark:text-amber-400'
-                                  : a.overweight
-                                    ? 'font-semibold text-rose-600 dark:text-rose-400'
-                                    : 'font-semibold text-emerald-700 dark:text-emerald-400'
-                              }
-                            >
-                              {formatPercent(a.actualWeight)}
-                            </span>
-                          </div>
+                          <BandBar
+                            name={a.name}
+                            actualWeight={a.actualWeight}
+                            previousWeight={b.actualWeight}
+                            targetWeight={a.targetWeight}
+                            minTargetWeight={a.minTargetWeight}
+                            maxTargetWeight={a.maxTargetWeight}
+                            rebalanceBand={a.rebalanceBand}
+                            underweight={a.underweight}
+                            overweight={a.overweight}
+                          />
                         </div>
                       );
                     })}

@@ -3,6 +3,7 @@ import { AlertTriangle, ChevronDown, ChevronRight, Pencil } from 'lucide-react';
 import { Badge } from '../components/Badge.tsx';
 import { BandBar } from '../components/BandBar.tsx';
 import { buildPortfolio } from '../domain/portfolio.ts';
+import { flattenAssetClassSnapshots } from '../domain/snapshot.ts';
 import type { AssetClassSnapshot, PortfolioConfig } from '../domain/types.ts';
 import { formatCurrency, formatPercent, formatShares, formatSignedPercent } from '../format.ts';
 import type { EffectivePricesResult } from '../quotes/resolvePrices.ts';
@@ -107,11 +108,12 @@ export function PortfolioView({
   }
 
   const { snapshot } = snapshotResult;
+  const leaves = flattenAssetClassSnapshots(snapshot.root).filter((n) => !n.isComposite);
+  const outOfBandCount = leaves.filter((n) => n.underweight || n.overweight).length;
 
   const renderNode = (node: AssetClassSnapshot, idx = 0) => {
     const key = `${node.path.join(' / ')}#${idx}`;
     const isCollapsed = collapsedPaths.has(key);
-    const indentPx = Math.max(0, (node.depth - 1) * 12);
 
     if (node.depth === 0) {
       return (
@@ -123,131 +125,132 @@ export function PortfolioView({
 
     const badgeLabel = node.underweight ? 'Under' : node.overweight ? 'Over' : 'In Band';
     const badgeTone = node.underweight ? 'amber' : node.overweight ? 'rose' : 'emerald';
+    const isTopLevel = node.depth === 1;
 
     return (
-      <div key={key} className="space-y-1.5">
-        <div
-          style={{ marginLeft: `${indentPx}px` }}
-          className={`rounded-2xl border bg-white p-3.5 shadow-sm dark:bg-slate-900 ${
-            node.isComposite
-              ? 'border-slate-200 dark:border-slate-800'
-              : 'border-slate-200/80 dark:border-slate-800/80'
-          }`}
+      <div
+        key={key}
+        className={
+          isTopLevel
+            ? 'rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900'
+            : 'border-t border-slate-100 pt-2.5 first:border-t-0 first:pt-0 dark:border-slate-800'
+        }
+      >
+        <button
+          type="button"
+          onClick={() => toggleCollapse(key)}
+          className="w-full space-y-2 text-left"
         >
-          <button
-            type="button"
-            onClick={() => toggleCollapse(key)}
-            className="w-full space-y-2 text-left"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-1">
-                {isCollapsed ? (
-                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-500 dark:text-slate-400" />
-                ) : (
-                  <ChevronDown className="h-4 w-4 shrink-0 text-slate-500 dark:text-slate-400" />
-                )}
-                <span
-                  className={`truncate ${
-                    node.isComposite ? 'text-sm font-bold' : 'text-sm font-semibold'
-                  }`}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1">
+              {isCollapsed ? (
+                <ChevronRight className="h-4 w-4 shrink-0 text-slate-500 dark:text-slate-400" />
+              ) : (
+                <ChevronDown className="h-4 w-4 shrink-0 text-slate-500 dark:text-slate-400" />
+              )}
+              <span
+                className={`truncate ${
+                  node.isComposite ? 'text-sm font-bold' : 'text-sm font-semibold'
+                }`}
+              >
+                {node.name}
+              </span>
+              {!node.isComposite && node.allowSell && (
+                <Badge tone="violet" variant="tag">
+                  Sellable
+                </Badge>
+              )}
+            </div>
+            <span className="shrink-0 text-sm font-semibold tabular-nums">
+              {formatCurrency(node.value)}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 pl-5 text-xs tabular-nums">
+            <span className="text-slate-500 dark:text-slate-400">
+              <strong className="text-slate-800 dark:text-slate-100">
+                {formatPercent(node.actualWeight)}
+              </strong>{' '}
+              / {formatPercent(node.targetWeight)}
+            </span>
+            <Badge tone={badgeTone} variant="pill">
+              {badgeLabel} · {formatSignedPercent(node.fractionalDeviation, 0)}
+            </Badge>
+          </div>
+
+          <div className="pl-5">
+            <BandBar
+              name={node.name}
+              actualWeight={node.actualWeight}
+              targetWeight={node.targetWeight}
+              minTargetWeight={node.minTargetWeight}
+              maxTargetWeight={node.maxTargetWeight}
+              rebalanceBand={node.rebalanceBand}
+              underweight={node.underweight}
+              overweight={node.overweight}
+            />
+          </div>
+        </button>
+
+        {!isCollapsed && !node.isComposite && node.holdings.length > 0 && (
+          <div className="mt-3 divide-y divide-slate-100 border-t border-slate-100 pt-1 dark:divide-slate-800 dark:border-slate-800">
+            {node.holdings.map((h) => {
+              const manualEntry = manualPrices[h.ticker];
+              const hasValidManual =
+                manualEntry !== undefined &&
+                Number.isFinite(manualEntry.price) &&
+                manualEntry.price > 0;
+              const isManual = effective.sources[h.ticker] === 'manual' || hasValidManual;
+              const displayPrice = h.price ?? (hasValidManual ? manualEntry.price : null);
+              return (
+                <div
+                  key={h.ticker}
+                  className="flex items-center justify-between gap-2 py-2 text-xs"
                 >
-                  {node.name}
-                </span>
-                {!node.isComposite && node.allowSell && (
-                  <Badge tone="violet" variant="tag">
-                    Sellable
-                  </Badge>
-                )}
-              </div>
-              <span className="shrink-0 text-sm font-semibold tabular-nums">
-                {formatCurrency(node.value)}
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between gap-2 pl-5 text-xs tabular-nums">
-              <span className="text-slate-500 dark:text-slate-400">
-                <strong className="text-slate-800 dark:text-slate-100">
-                  {formatPercent(node.actualWeight)}
-                </strong>{' '}
-                / {formatPercent(node.targetWeight)}
-              </span>
-              <Badge tone={badgeTone} variant="pill">
-                {badgeLabel} · {formatSignedPercent(node.fractionalDeviation, 0)}
-              </Badge>
-            </div>
-
-            <div className="pl-5">
-              <BandBar
-                name={node.name}
-                actualWeight={node.actualWeight}
-                targetWeight={node.targetWeight}
-                minTargetWeight={node.minTargetWeight}
-                maxTargetWeight={node.maxTargetWeight}
-                rebalanceBand={node.rebalanceBand}
-                underweight={node.underweight}
-                overweight={node.overweight}
-              />
-            </div>
-          </button>
-
-          {!isCollapsed && !node.isComposite && node.holdings.length > 0 && (
-            <div className="mt-3 divide-y divide-slate-100 border-t border-slate-100 pt-1 dark:divide-slate-800 dark:border-slate-800">
-              {node.holdings.map((h) => {
-                const manualEntry = manualPrices[h.ticker];
-                const hasValidManual =
-                  manualEntry !== undefined &&
-                  Number.isFinite(manualEntry.price) &&
-                  manualEntry.price > 0;
-                const isManual = effective.sources[h.ticker] === 'manual' || hasValidManual;
-                const displayPrice = h.price ?? (hasValidManual ? manualEntry.price : null);
-                return (
-                  <div
-                    key={h.ticker}
-                    className="flex items-center justify-between gap-2 py-2 text-xs"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-semibold text-slate-900 dark:text-slate-100">
-                          {h.ticker}
-                        </span>
-                        {h.isPrimaryBuyTarget && (
-                          <Badge tone="emerald" variant="tag" className="font-bold">
-                            #1 BUY
-                          </Badge>
-                        )}
-                        {isManual && (
-                          <Badge tone="sky" variant="tag">
-                            {manualEntry?.fixed ? 'Fixed' : 'Manual'}
-                          </Badge>
-                        )}
-                      </div>
-                      <p className="mt-0.5 tabular-nums text-slate-500 dark:text-slate-400">
-                        {formatShares(h.shares)} sh
-                      </p>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-semibold text-slate-900 dark:text-slate-100">
+                        {h.ticker}
+                      </span>
+                      {h.isPrimaryBuyTarget && (
+                        <Badge tone="emerald" variant="tag" className="font-bold">
+                          #1 BUY
+                        </Badge>
+                      )}
+                      {isManual && (
+                        <Badge tone="sky" variant="tag">
+                          {manualEntry?.fixed ? 'Fixed' : 'Manual'}
+                        </Badge>
+                      )}
                     </div>
-
-                    <div className="shrink-0 text-right tabular-nums">
-                      <p className="font-medium text-slate-800 dark:text-slate-200">
-                        {formatCurrency(h.value)}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => onOpenPriceOverride(h.ticker)}
-                        className="-my-2 -mr-2 inline-flex min-h-[44px] items-center rounded-lg px-2 text-xs font-medium text-emerald-700 underline decoration-emerald-500/60 underline-offset-2 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/40"
-                      >
-                        {displayPrice !== null ? `${formatCurrency(displayPrice)}/sh` : 'Set price'}
-                      </button>
-                    </div>
+                    <p className="mt-0.5 tabular-nums text-slate-500 dark:text-slate-400">
+                      {formatShares(h.shares)} sh
+                    </p>
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
 
-        {!isCollapsed &&
-          node.isComposite &&
-          node.children.map((child, childIdx) => renderNode(child, childIdx))}
+                  <div className="shrink-0 text-right tabular-nums">
+                    <p className="font-medium text-slate-800 dark:text-slate-200">
+                      {formatCurrency(h.value)}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => onOpenPriceOverride(h.ticker)}
+                      className="-my-2 -mr-2 inline-flex min-h-[44px] items-center rounded-lg px-2 text-xs font-medium text-emerald-700 underline decoration-emerald-500/60 underline-offset-2 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/40"
+                    >
+                      {displayPrice !== null ? `${formatCurrency(displayPrice)}/sh` : 'Set price'}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {!isCollapsed && node.isComposite && node.children.length > 0 && (
+          <div className="mt-3 space-y-2.5 border-l-2 border-slate-200 pl-3 dark:border-slate-800">
+            {node.children.map((child, childIdx) => renderNode(child, childIdx))}
+          </div>
+        )}
       </div>
     );
   };
@@ -256,31 +259,55 @@ export function PortfolioView({
     <div className="space-y-4">
       {renderHeader()}
 
-      <section className="grid grid-cols-2 gap-2.5 tabular-nums">
-        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">Total Value</p>
-          <p className="mt-0.5 text-lg font-bold">{formatCurrency(snapshot.value)}</p>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">Invested</p>
-          <p className="mt-0.5 text-lg font-bold">{formatCurrency(snapshot.root.value)}</p>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">Cash / Target</p>
-          <p className="mt-0.5 text-sm font-semibold">
-            {formatCurrency(snapshot.cash)} /{' '}
-            {snapshot.cashTarget === null ? 'None' : formatCurrency(snapshot.cashTarget)}
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm tabular-nums dark:border-slate-800 dark:bg-slate-900">
+        <div>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Total Value</p>
+          <p className="mt-0.5 text-3xl font-bold tracking-tight">
+            {formatCurrency(snapshot.value)}
           </p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">Excess Cash</p>
-          <p className="mt-0.5 text-sm font-semibold text-emerald-700 dark:text-emerald-400">
-            {formatCurrency(snapshot.excessCash)}
-          </p>
+        <div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+          <div className="min-w-0">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">Invested</p>
+            <p className="mt-0.5 truncate text-xs font-semibold text-slate-900 dark:text-slate-100">
+              {formatCurrency(snapshot.root.value)}
+            </p>
+          </div>
+          <div className="min-w-0">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">Cash</p>
+            <p className="mt-0.5 truncate text-xs font-semibold text-slate-900 dark:text-slate-100">
+              {formatCurrency(snapshot.cash)}
+            </p>
+            <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+              Target {snapshot.cashTarget === null ? 'None' : formatCurrency(snapshot.cashTarget)}
+            </p>
+          </div>
+          <div className="min-w-0 text-right">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">Excess Cash</p>
+            <p
+              className={`mt-0.5 truncate text-xs font-semibold ${
+                snapshot.excessCash > 0
+                  ? 'text-emerald-700 dark:text-emerald-400'
+                  : 'text-slate-900 dark:text-slate-100'
+              }`}
+            >
+              {formatCurrency(snapshot.excessCash)}
+            </p>
+          </div>
         </div>
       </section>
 
-      <section className="space-y-2">{renderNode(snapshot.root)}</section>
+      <section className="space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+            Asset Classes
+          </h2>
+          <Badge variant="pill" tone={outOfBandCount === 0 ? 'emerald' : 'amber'}>
+            {outOfBandCount === 0 ? 'All in band' : `${outOfBandCount} out of band`}
+          </Badge>
+        </div>
+        {renderNode(snapshot.root)}
+      </section>
     </div>
   );
 }
