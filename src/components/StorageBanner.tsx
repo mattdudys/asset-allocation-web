@@ -17,7 +17,7 @@ export function StorageBanner({ message, onDismiss }: StorageBannerProps) {
         type="button"
         onClick={onDismiss}
         aria-label="Dismiss notice"
-        className="-m-1 flex h-8 w-8 items-center justify-center rounded-lg hover:bg-amber-200/50 dark:hover:bg-amber-900/50"
+        className="-m-2 flex h-11 w-11 items-center justify-center rounded-lg hover:bg-amber-200/50 dark:hover:bg-amber-900/50"
       >
         <X className="h-3.5 w-3.5" />
       </button>

@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { AlertTriangle, ChevronDown, ChevronRight, KeyRound, RefreshCw, X } from 'lucide-react';
+import { Badge } from '../components/Badge.tsx';
 import { parseNonNegativeDecimal } from '../domain/parseNumeric.ts';
 import { computeBuyPlan } from '../domain/portfolio.ts';
 import { getRequiredTickers } from '../domain/requiredTickers.ts';
@@ -147,7 +148,10 @@ export function InvestView({
         {editingCash ? (
           <form onSubmit={handleSaveCash} className="space-y-3">
             <div>
-              <label htmlFor="cash-input" className="mb-1 block text-xs font-medium text-slate-500">
+              <label
+                htmlFor="cash-input"
+                className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400"
+              >
                 Cash Balance ($)
               </label>
               <input
@@ -212,7 +216,7 @@ export function InvestView({
               </button>
               <button
                 type="submit"
-                className="min-h-[44px] flex-1 rounded-xl bg-emerald-600 text-sm font-semibold text-white hover:bg-emerald-700"
+                className="min-h-[44px] flex-1 rounded-xl bg-emerald-700 text-sm font-semibold text-white hover:bg-emerald-800"
               >
                 Save
               </button>
@@ -249,7 +253,7 @@ export function InvestView({
                 <strong
                   className={
                     excessCash > 0
-                      ? 'text-emerald-600 dark:text-emerald-400'
+                      ? 'text-emerald-700 dark:text-emerald-400'
                       : 'text-slate-700 dark:text-slate-200'
                   }
                 >
@@ -278,14 +282,14 @@ export function InvestView({
             <button
               type="button"
               onClick={onGoToSettings}
-              className="min-h-[40px] flex-1 rounded-xl bg-amber-600 px-3 font-semibold text-white hover:bg-amber-700"
+              className="min-h-[44px] flex-1 rounded-xl bg-amber-700 px-3 font-semibold text-white hover:bg-amber-800"
             >
               Add API Key
             </button>
             <button
               type="button"
               onClick={onSwitchToMock}
-              className="min-h-[40px] flex-1 rounded-xl border border-amber-400 bg-white/70 px-3 font-medium text-amber-900 dark:border-amber-700 dark:bg-slate-900/50 dark:text-amber-200"
+              className="min-h-[44px] flex-1 rounded-xl border border-amber-400 bg-white/70 px-3 font-medium text-amber-900 dark:border-amber-700 dark:bg-slate-900/50 dark:text-amber-200"
             >
               Use Mock Quotes
             </button>
@@ -303,12 +307,12 @@ export function InvestView({
               : ''}
           </p>
           {isStale && (
-            <p className="mt-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+            <p className="mt-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-400">
               Quotes stale (&gt;15 min) — refresh before buying
             </p>
           )}
           {effective.staleManualTickers.length > 0 && (
-            <p className="mt-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+            <p className="mt-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-400">
               Manual price &gt;7d old: {effective.staleManualTickers.join(', ')}
             </p>
           )}
@@ -322,7 +326,7 @@ export function InvestView({
           <button
             type="button"
             onClick={onCancelRefresh}
-            className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl border border-slate-300 px-3 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-slate-300 px-3 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"
           >
             <X className="h-3.5 w-3.5" />
             Cancel
@@ -332,7 +336,7 @@ export function InvestView({
             type="button"
             disabled={needsApiKey}
             onClick={onRefresh}
-            className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl bg-slate-900 px-3 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-40 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-slate-900 px-3 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-40 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             Refresh
@@ -353,7 +357,7 @@ export function InvestView({
                 <button
                   type="button"
                   onClick={onGoToSettings}
-                  className="shrink-0 rounded-lg bg-rose-600 px-2.5 py-1.5 font-semibold text-white"
+                  className="min-h-[44px] shrink-0 rounded-lg bg-rose-600 px-3 font-semibold text-white"
                 >
                   Settings
                 </button>
@@ -363,7 +367,7 @@ export function InvestView({
                 <button
                   type="button"
                   onClick={() => onOpenPriceOverride(err.ticker)}
-                  className="shrink-0 rounded-lg border border-rose-400 bg-white px-2.5 py-1.5 font-semibold text-rose-700 dark:bg-slate-900 dark:text-rose-300"
+                  className="min-h-[44px] shrink-0 rounded-lg border border-rose-400 bg-white px-3 font-semibold text-rose-700 dark:bg-slate-900 dark:text-rose-300"
                 >
                   Set Price
                 </button>
@@ -371,7 +375,7 @@ export function InvestView({
                 <button
                   type="button"
                   onClick={onRefresh}
-                  className="shrink-0 rounded-lg border border-rose-400 bg-white px-2.5 py-1.5 font-semibold text-rose-700 dark:bg-slate-900 dark:text-rose-300"
+                  className="min-h-[44px] shrink-0 rounded-lg border border-rose-400 bg-white px-3 font-semibold text-rose-700 dark:bg-slate-900 dark:text-rose-300"
                 >
                   Retry
                 </button>
@@ -394,10 +398,10 @@ export function InvestView({
                 key={ticker}
                 type="button"
                 onClick={() => onOpenPriceOverride(ticker)}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-amber-400 bg-white px-3 font-medium text-amber-900 dark:border-amber-700 dark:bg-slate-900 dark:text-amber-200"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-amber-400 bg-white px-3 font-medium text-amber-900 dark:border-amber-700 dark:bg-slate-900 dark:text-amber-200"
               >
                 <span className="font-semibold">{ticker}</span>
-                <span className="text-amber-600 dark:text-amber-400">Set Price</span>
+                <span className="text-amber-700 dark:text-amber-400">Set Price</span>
               </button>
             ))}
           </div>
@@ -484,14 +488,14 @@ export function InvestView({
                         <div className="flex items-center gap-2">
                           <span className="text-base font-bold tracking-tight">{order.ticker}</span>
                           {isSell ? (
-                            <span className="shrink-0 rounded bg-rose-100 px-1.5 py-0.5 text-[9px] font-bold text-rose-800 dark:bg-rose-950 dark:text-rose-300">
+                            <Badge tone="rose" variant="tag" className="font-bold">
                               SELL
-                            </span>
+                            </Badge>
                           ) : (
                             hasSellOrders && (
-                              <span className="shrink-0 rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                              <Badge tone="emerald" variant="tag" className="font-bold">
                                 BUY
-                              </span>
+                              </Badge>
                             )
                           )}
                           <span className="truncate text-xs text-slate-500 dark:text-slate-400">
@@ -509,7 +513,7 @@ export function InvestView({
                           className={`text-base font-bold ${
                             isSell
                               ? 'text-rose-600 dark:text-rose-400'
-                              : 'text-emerald-600 dark:text-emerald-400'
+                              : 'text-emerald-700 dark:text-emerald-400'
                           }`}
                         >
                           {isSell ? `- ${order.shares}` : `× ${order.shares}`}
@@ -530,7 +534,7 @@ export function InvestView({
                   <div className="space-y-0.5">
                     <div>
                       <span className="text-slate-500 dark:text-slate-400">Est. sells: </span>
-                      <strong className="text-rose-700 dark:text-rose-300">
+                      <strong className="text-slate-900 dark:text-slate-100">
                         +{formatCurrency(planResult.plan.totalEstimatedSellProceeds)}
                       </strong>
                     </div>
@@ -568,13 +572,13 @@ export function InvestView({
                 <button
                   type="button"
                   onClick={() => setShowBeforeAfter((v) => !v)}
-                  className="flex min-h-[44px] w-full items-center justify-between px-4 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800/60"
+                  className="flex min-h-[44px] w-full items-center justify-between px-4 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-offset-[-2px] dark:text-slate-200 dark:hover:bg-slate-800/60"
                 >
                   <span>Before → After Allocation</span>
                   {showBeforeAfter ? (
-                    <ChevronDown className="h-4 w-4 text-slate-400" />
+                    <ChevronDown className="h-4 w-4 text-slate-500 dark:text-slate-400" />
                   ) : (
-                    <ChevronRight className="h-4 w-4 text-slate-400" />
+                    <ChevronRight className="h-4 w-4 text-slate-500 dark:text-slate-400" />
                   )}
                 </button>
                 {showBeforeAfter && (
@@ -599,14 +603,14 @@ export function InvestView({
                             <span className="text-slate-500 dark:text-slate-400">
                               {formatPercent(b.actualWeight)}
                             </span>
-                            <span className="mx-1 text-slate-400">→</span>
+                            <span className="mx-1 text-slate-500 dark:text-slate-400">→</span>
                             <span
                               className={
                                 a.underweight
-                                  ? 'font-semibold text-amber-600 dark:text-amber-400'
+                                  ? 'font-semibold text-amber-700 dark:text-amber-400'
                                   : a.overweight
                                     ? 'font-semibold text-rose-600 dark:text-rose-400'
-                                    : 'font-semibold text-emerald-600 dark:text-emerald-400'
+                                    : 'font-semibold text-emerald-700 dark:text-emerald-400'
                               }
                             >
                               {formatPercent(a.actualWeight)}
@@ -634,12 +638,12 @@ export function InvestView({
               type="button"
               disabled={!canStart}
               onClick={() => onStartSession(planResult.plan)}
-              className="flex min-h-[52px] w-full items-center justify-between rounded-2xl bg-emerald-600 px-5 text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:opacity-40"
+              className="flex min-h-[52px] w-full items-center justify-between rounded-2xl bg-emerald-700 px-5 text-white shadow-sm transition-colors hover:bg-emerald-800 disabled:opacity-40"
             >
               <span className="text-base font-bold">
                 {hasSellOrders ? 'Start Guided Rebalance' : 'Start Guided Buying'}
               </span>
-              <span className="text-xs font-semibold tabular-nums text-emerald-100">
+              <span className="text-xs font-semibold tabular-nums text-emerald-50">
                 {hasSellOrders
                   ? `${sellOrderCount} sell · ${buyOrderCount} buy · ~${formatCurrency(planResult.plan.totalEstimatedSpend)}`
                   : `${planResult.plan.orders.length} ticker${planResult.plan.orders.length === 1 ? '' : 's'} · ~${formatCurrency(planResult.plan.totalEstimatedSpend)}`}

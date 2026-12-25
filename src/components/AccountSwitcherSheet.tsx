@@ -6,6 +6,7 @@ import { formatCurrency } from '../format.ts';
 import { resolveEffectivePrices } from '../quotes/resolvePrices.ts';
 import type { ManualPrice, Quote } from '../quotes/types.ts';
 import type { Account } from '../state/schema.ts';
+import { Badge } from './Badge.tsx';
 import { BottomSheet } from './BottomSheet.tsx';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
 import { YamlImportPanel } from './YamlImportPanel.tsx';
@@ -127,14 +128,14 @@ export function AccountSwitcherSheet({
                             setRenamingId(null);
                             setRenameDraft('');
                           }}
-                          className="min-h-[40px] flex-1 rounded-xl border border-slate-300 bg-white text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                          className="min-h-[44px] flex-1 rounded-xl border border-slate-300 bg-white text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                         >
                           Cancel
                         </button>
                         <button
                           type="submit"
                           disabled={!renameDraft.trim()}
-                          className="min-h-[40px] flex-1 rounded-xl bg-emerald-600 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                          className="min-h-[44px] flex-1 rounded-xl bg-emerald-700 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
                         >
                           Save
                         </button>
@@ -162,7 +163,7 @@ export function AccountSwitcherSheet({
                     >
                       <span
                         className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
-                          isActive ? 'text-emerald-600 dark:text-emerald-400' : 'text-transparent'
+                          isActive ? 'text-emerald-700 dark:text-emerald-400' : 'text-transparent'
                         }`}
                       >
                         <Check className="h-4 w-4" strokeWidth={2.6} />
@@ -171,9 +172,9 @@ export function AccountSwitcherSheet({
                         <span className="flex items-center gap-1.5">
                           <span className="truncate text-sm font-semibold">{account.name}</span>
                           {account.activeSession !== null && (
-                            <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                            <Badge tone="emerald" variant="pill">
                               Buying
-                            </span>
+                            </Badge>
                           )}
                         </span>
                         <span className="block text-xs tabular-nums text-slate-500 dark:text-slate-400">
@@ -189,7 +190,7 @@ export function AccountSwitcherSheet({
                         e.stopPropagation();
                         beginRename(account);
                       }}
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
                     >
                       <Pencil className="h-4 w-4" />
                     </button>
@@ -200,7 +201,7 @@ export function AccountSwitcherSheet({
                         e.stopPropagation();
                         setDeletingAccount(account);
                       }}
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-rose-50 hover:text-rose-600 dark:text-slate-400 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-rose-50 hover:text-rose-600 dark:text-slate-400 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -215,7 +216,7 @@ export function AccountSwitcherSheet({
                 setNewAccountName('');
                 setMode('add');
               }}
-              className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-emerald-700"
+              className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-emerald-700 px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-emerald-800"
             >
               <Plus className="h-4 w-4" strokeWidth={2.5} />
               Add Account
@@ -227,7 +228,7 @@ export function AccountSwitcherSheet({
               <button
                 type="button"
                 onClick={() => setMode('list')}
-                className="inline-flex min-h-[40px] items-center gap-1 rounded-xl px-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl px-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
               >
                 <ChevronLeft className="h-4 w-4" />
                 Back
@@ -261,7 +262,7 @@ export function AccountSwitcherSheet({
 
             <div className="space-y-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-3.5 dark:border-emerald-900/70 dark:bg-emerald-950/30">
               <div className="flex items-start gap-2.5">
-                <Layers className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <Layers className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
                 <div>
                   <h3 className="text-sm font-semibold">Build Visually</h3>
                   <p className="text-xs text-slate-600 dark:text-slate-300">
@@ -272,7 +273,7 @@ export function AccountSwitcherSheet({
               <button
                 type="button"
                 onClick={() => onBuildVisually(newAccountName.trim() || defaultNewName)}
-                className="min-h-[44px] w-full rounded-xl bg-emerald-600 text-sm font-semibold text-white hover:bg-emerald-700"
+                className="min-h-[44px] w-full rounded-xl bg-emerald-700 text-sm font-semibold text-white hover:bg-emerald-800"
               >
                 Build Visually
               </button>
@@ -280,7 +281,7 @@ export function AccountSwitcherSheet({
 
             <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/50 p-3.5 dark:border-slate-800 dark:bg-slate-950/40">
               <div className="flex items-start gap-2.5">
-                <FileCode2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <FileCode2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
                 <div>
                   <h3 className="text-sm font-semibold">Import YAML</h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">

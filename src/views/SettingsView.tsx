@@ -139,7 +139,7 @@ export function SettingsView({
           ))}
         </div>
         {hasAnyActiveSession && (
-          <p className="text-[11px] text-amber-600 dark:text-amber-400">
+          <p className="text-[11px] text-amber-700 dark:text-amber-400">
             Finish or cancel any active buying session to switch providers.
           </p>
         )}
@@ -153,7 +153,7 @@ export function SettingsView({
             href="https://finnhub.io/"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-xs font-medium text-emerald-600 dark:text-emerald-400"
+            className="text-xs font-medium text-emerald-700 dark:text-emerald-400"
           >
             Get free key ↗
           </a>
@@ -175,13 +175,13 @@ export function SettingsView({
             placeholder="Paste Finnhub API key"
             autoComplete="off"
             spellCheck={false}
-            className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-slate-50 pl-3 pr-11 font-mono text-base outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800"
+            className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-slate-50 pl-3 pr-12 font-mono text-base outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800"
           />
           <button
             type="button"
             onClick={() => setShowKey((v) => !v)}
             aria-label={showKey ? 'Hide API key' : 'Show API key'}
-            className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-200/70 dark:hover:bg-slate-700"
+            className="absolute right-0.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-200/70 dark:hover:bg-slate-700"
           >
             {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>
@@ -191,7 +191,7 @@ export function SettingsView({
             type="button"
             disabled={testing}
             onClick={() => void handleTestKey()}
-            className="min-h-[44px] flex-1 rounded-xl bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+            className="min-h-[44px] flex-1 rounded-xl bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
           >
             {testing ? 'Testing…' : 'Test API Key'}
           </button>
@@ -240,7 +240,7 @@ export function SettingsView({
           <button
             type="button"
             onClick={onDismissInstallBanner}
-            className="min-h-[36px] text-xs font-semibold text-sky-700 underline dark:text-sky-300"
+            className="-ml-2 inline-flex min-h-[44px] items-center rounded-lg px-2 text-xs font-semibold text-sky-700 underline dark:text-sky-300"
           >
             Dismiss
           </button>

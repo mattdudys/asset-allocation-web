@@ -28,7 +28,7 @@ export function UpdatePromptToast({ suppressed, raised = false }: UpdatePromptTo
         <button
           type="button"
           onClick={() => void updateServiceWorker(true)}
-          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-emerald-500 px-3 text-xs font-semibold text-slate-950"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-emerald-500 px-3 text-xs font-semibold text-slate-950"
         >
           <RefreshCw className="h-3.5 w-3.5" />
           Reload

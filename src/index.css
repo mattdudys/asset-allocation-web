@@ -24,11 +24,31 @@
     font-size: 1rem;
   }
 
+  :focus-visible {
+    outline: 2px solid #047857;
+    outline-offset: 2px;
+  }
+
+  code {
+    border-radius: 0.25rem;
+    background-color: #f1f5f9;
+    padding: 0.125rem 0.375rem;
+    font-size: 0.875em;
+  }
+
   @media (prefers-color-scheme: dark) {
     html,
     body {
       background-color: #020617;
       color: #f1f5f9;
+    }
+
+    :focus-visible {
+      outline-color: #34d399;
+    }
+
+    code {
+      background-color: #1e293b;
     }
   }
 }

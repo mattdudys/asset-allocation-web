@@ -355,13 +355,13 @@ export function App() {
             type="button"
             aria-label="Switch account"
             onClick={() => setShowAccountSheet(true)}
-            className="inline-flex min-h-[38px] max-w-[220px] items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-sm transition-colors hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+            className="inline-flex min-h-[44px] max-w-[220px] items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-sm transition-colors hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
           >
             {(activeSession !== null || otherAccountBuying) && (
               <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
             )}
             <span className="truncate">{activeAccount.name}</span>
-            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-500 dark:text-slate-400" />
           </button>
 
           <span

@@ -45,7 +45,7 @@ export function OnboardingView({ onImportYaml, onLoadDemo, onBuildVisually }: On
 
         <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
               <Layers className="h-5 w-5" />
             </div>
             <div>
@@ -58,7 +58,7 @@ export function OnboardingView({ onImportYaml, onLoadDemo, onBuildVisually }: On
           <button
             type="button"
             onClick={onBuildVisually}
-            className="min-h-[46px] w-full rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+            className="min-h-[46px] w-full rounded-xl bg-emerald-700 px-4 text-sm font-semibold text-white transition-colors hover:bg-emerald-800"
           >
             Build Visually
           </button>
@@ -135,7 +135,7 @@ export function OnboardingView({ onImportYaml, onLoadDemo, onBuildVisually }: On
       </div>
 
       <footer className="mt-8 flex items-center justify-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-        <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+        <ShieldCheck className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
         <span>100% private · Stored locally on this device</span>
       </footer>
     </div>

@@ -86,7 +86,7 @@ export function YamlImportPanel({
           type="button"
           disabled={disabled}
           onClick={() => fileInputRef.current?.click()}
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
         >
           <Upload className="h-3.5 w-3.5" />
           Upload .yaml
@@ -196,7 +196,9 @@ export function YamlImportPanel({
                   </div>
                 ))}
                 {shareDiffs.length > 8 && (
-                  <div className="text-slate-400">…and {shareDiffs.length - 8} more</div>
+                  <div className="text-slate-500 dark:text-slate-400">
+                    …and {shareDiffs.length - 8} more
+                  </div>
                 )}
               </div>
             </div>
@@ -206,7 +208,7 @@ export function YamlImportPanel({
             type="button"
             disabled={disabled}
             onClick={() => onImport(result.config)}
-            className="min-h-[44px] w-full rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+            className="min-h-[44px] w-full rounded-xl bg-emerald-700 px-4 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
           >
             {confirmLabel}
           </button>

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { AlertTriangle, ChevronDown, ChevronRight, Pencil } from 'lucide-react';
+import { Badge } from '../components/Badge.tsx';
 import { BandBar } from '../components/BandBar.tsx';
 import { buildPortfolio } from '../domain/portfolio.ts';
 import type { AssetClassSnapshot, PortfolioConfig } from '../domain/types.ts';
@@ -54,7 +55,7 @@ export function PortfolioView({
           type="button"
           onClick={onEditAllocation}
           disabled={lockedBySession}
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 shadow-sm transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 shadow-sm transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
         >
           <Pencil className="h-3.5 w-3.5" />
           Edit
@@ -82,7 +83,7 @@ export function PortfolioView({
                 key={t}
                 type="button"
                 onClick={() => onOpenPriceOverride(t)}
-                className="min-h-[36px] rounded-lg border border-amber-400 bg-white px-3 text-xs font-semibold text-amber-900 dark:bg-slate-900 dark:text-amber-200"
+                className="min-h-[44px] rounded-lg border border-amber-400 bg-white px-3 text-xs font-semibold text-amber-900 dark:bg-slate-900 dark:text-amber-200"
               >
                 Set {t}
               </button>
@@ -121,11 +122,7 @@ export function PortfolioView({
     }
 
     const badgeLabel = node.underweight ? 'Under' : node.overweight ? 'Over' : 'In Band';
-    const badgeClass = node.underweight
-      ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-      : node.overweight
-        ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
-        : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300';
+    const badgeTone = node.underweight ? 'amber' : node.overweight ? 'rose' : 'emerald';
 
     return (
       <div key={key} className="space-y-1.5">
@@ -145,9 +142,9 @@ export function PortfolioView({
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-1">
                 {isCollapsed ? (
-                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-500 dark:text-slate-400" />
                 ) : (
-                  <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
+                  <ChevronDown className="h-4 w-4 shrink-0 text-slate-500 dark:text-slate-400" />
                 )}
                 <span
                   className={`truncate ${
@@ -157,9 +154,9 @@ export function PortfolioView({
                   {node.name}
                 </span>
                 {!node.isComposite && node.allowSell && (
-                  <span className="shrink-0 rounded bg-violet-100 px-1.5 py-0.5 text-[9px] font-semibold text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                  <Badge tone="violet" variant="tag">
                     Sellable
-                  </span>
+                  </Badge>
                 )}
               </div>
               <span className="shrink-0 text-sm font-semibold tabular-nums">
@@ -174,9 +171,9 @@ export function PortfolioView({
                 </strong>{' '}
                 / {formatPercent(node.targetWeight)}
               </span>
-              <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${badgeClass}`}>
+              <Badge tone={badgeTone} variant="pill">
                 {badgeLabel} · {formatSignedPercent(node.fractionalDeviation, 0)}
-              </span>
+              </Badge>
             </div>
 
             <div className="pl-5">
@@ -214,14 +211,14 @@ export function PortfolioView({
                           {h.ticker}
                         </span>
                         {h.isPrimaryBuyTarget && (
-                          <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                          <Badge tone="emerald" variant="tag" className="font-bold">
                             #1 BUY
-                          </span>
+                          </Badge>
                         )}
                         {isManual && (
-                          <span className="rounded bg-sky-100 px-1.5 py-0.5 text-[9px] font-semibold text-sky-700 dark:bg-sky-950 dark:text-sky-300">
+                          <Badge tone="sky" variant="tag">
                             {manualEntry?.fixed ? 'Fixed' : 'Manual'}
-                          </span>
+                          </Badge>
                         )}
                       </div>
                       <p className="mt-0.5 tabular-nums text-slate-500 dark:text-slate-400">
@@ -236,7 +233,7 @@ export function PortfolioView({
                       <button
                         type="button"
                         onClick={() => onOpenPriceOverride(h.ticker)}
-                        className="mt-0.5 text-[11px] font-medium text-emerald-600 underline decoration-emerald-400/60 underline-offset-2 dark:text-emerald-400"
+                        className="-my-2 -mr-2 inline-flex min-h-[44px] items-center rounded-lg px-2 text-xs font-medium text-emerald-700 underline decoration-emerald-500/60 underline-offset-2 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/40"
                       >
                         {displayPrice !== null ? `${formatCurrency(displayPrice)}/sh` : 'Set price'}
                       </button>
@@ -277,7 +274,7 @@ export function PortfolioView({
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <p className="text-[11px] text-slate-500 dark:text-slate-400">Excess Cash</p>
-          <p className="mt-0.5 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+          <p className="mt-0.5 text-sm font-semibold text-emerald-700 dark:text-emerald-400">
             {formatCurrency(snapshot.excessCash)}
           </p>
         </div>

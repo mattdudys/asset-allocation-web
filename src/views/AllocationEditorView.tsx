@@ -17,6 +17,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { Badge } from '../components/Badge.tsx';
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx';
 import { FullTreePreviewModal } from '../components/editor/FullTreePreviewModal.tsx';
 import { NodeActionsSheet } from '../components/editor/NodeActionsSheet.tsx';
@@ -394,16 +395,16 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                     <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
                       {tpl.name}
                     </span>
-                    <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                    <Badge tone="emerald" variant="pill" className="font-bold">
                       {tpl.badge}
-                    </span>
+                    </Badge>
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-300">{tpl.description}</p>
                   <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                     {tpl.preview}
                   </p>
                 </div>
-                <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-slate-400" />
+                <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-slate-500 dark:text-slate-400" />
               </button>
             ))}
           </div>
@@ -434,7 +435,7 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
               type="button"
               onClick={() => setShowTreePreview(true)}
               aria-label="Full Tree Preview"
-              className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
             >
               <ListTree className="h-3.5 w-3.5" />
               <span>Tree</span>
@@ -443,7 +444,7 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
               type="button"
               onClick={handleSave}
               disabled={!validation.valid}
-              className="inline-flex min-h-[40px] items-center rounded-xl bg-emerald-600 px-3 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex min-h-[44px] items-center rounded-xl bg-emerald-700 px-3 text-xs font-semibold text-white shadow-sm hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-45"
             >
               {isCreate ? 'Create' : 'Save'}
             </button>
@@ -466,7 +467,7 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                 const parent = findParentId(draftNodes, effectiveFocusedId);
                 navigateTo(parent ?? null);
               }}
-              className="mr-1 inline-flex min-h-[34px] shrink-0 items-center gap-0.5 rounded-lg border border-slate-200 bg-white px-2 font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              className="mr-1 inline-flex min-h-[44px] shrink-0 items-center gap-0.5 rounded-lg border border-slate-200 bg-white px-2 font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
             >
               <ChevronLeft className="h-3.5 w-3.5" />
               Up
@@ -476,7 +477,7 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
           <button
             type="button"
             onClick={() => navigateTo(null)}
-            className={`min-h-[34px] shrink-0 rounded-lg px-2 font-semibold ${
+            className={`min-h-[44px] shrink-0 rounded-lg px-2 font-semibold ${
               effectiveFocusedId === null
                 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
                 : 'text-slate-600 hover:bg-slate-200/60 dark:text-slate-400 dark:hover:bg-slate-800'
@@ -489,11 +490,11 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
             const isLast = index === breadcrumbPath.length - 1;
             return (
               <div key={node.id} className="flex shrink-0 items-center gap-1">
-                <ChevronRight className="h-3 w-3 text-slate-400" />
+                <ChevronRight className="h-3 w-3 text-slate-500 dark:text-slate-400" />
                 <button
                   type="button"
                   onClick={() => navigateTo(node.id)}
-                  className={`min-h-[34px] max-w-[140px] truncate rounded-lg px-2 font-semibold ${
+                  className={`min-h-[44px] max-w-[140px] truncate rounded-lg px-2 font-semibold ${
                     isLast
                       ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
                       : 'text-slate-600 hover:bg-slate-200/60 dark:text-slate-400 dark:hover:bg-slate-800'
@@ -577,7 +578,7 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                     setMetaError(null);
                   }}
                   placeholder="0"
-                  className="min-h-[42px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-base font-semibold tabular-nums outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800"
+                  className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-base font-semibold tabular-nums outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800"
                 />
               </div>
 
@@ -589,12 +590,12 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                   >
                     Cash Target
                   </label>
-                  <label className="inline-flex items-center gap-1 text-[10px] text-slate-600 dark:text-slate-300">
+                  <label className="inline-flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-300">
                     <input
                       type="checkbox"
                       checked={noCashTarget}
                       onChange={(e) => setNoCashTarget(e.target.checked)}
-                      className="h-3.5 w-3.5 rounded accent-emerald-600"
+                      className="h-4 w-4 rounded accent-emerald-600"
                     />
                     None
                   </label>
@@ -610,7 +611,7 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                     setMetaError(null);
                   }}
                   placeholder={noCashTarget ? 'No reserve' : '0'}
-                  className="min-h-[42px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-base font-semibold tabular-nums outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800"
+                  className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-base font-semibold tabular-nums outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800"
                 />
               </div>
             </div>
@@ -710,14 +711,14 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span className="text-sm font-bold">{ticker}</span>
                               {idx === 0 && (
-                                <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                                <Badge tone="emerald" variant="tag" className="font-bold">
                                   #1 BUY
-                                </span>
+                                </Badge>
                               )}
                               {heldShares > 0 && (
-                                <span className="rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-sky-800 dark:bg-sky-950 dark:text-sky-300">
+                                <Badge tone="sky" variant="tag" className="tabular-nums">
                                   {formatShares(heldShares)} sh held
-                                </span>
+                                </Badge>
                               )}
                             </div>
                             {dupLocations.length > 0 && (
@@ -737,7 +738,7 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                                   moveTickerInLeaf(draftNodes, activeLeaf.id, idx, idx - 1),
                                 )
                               }
-                              className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-35 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                              className="flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-35 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
                             >
                               <ArrowUp className="h-4 w-4" />
                             </button>
@@ -750,7 +751,7 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                                   moveTickerInLeaf(draftNodes, activeLeaf.id, idx, idx + 1),
                                 )
                               }
-                              className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-35 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                              className="flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-35 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
                             >
                               <ArrowDown className="h-4 w-4" />
                             </button>
@@ -760,7 +761,7 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                               onClick={() =>
                                 applyDraft(removeTickerFromLeaf(draftNodes, activeLeaf.id, ticker))
                               }
-                              className="flex h-9 w-9 items-center justify-center rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-400 dark:hover:bg-rose-950/50"
+                              className="flex h-11 w-11 items-center justify-center rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-400 dark:hover:bg-rose-950/50"
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
@@ -773,7 +774,7 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                             onClick={() =>
                               applyDraft(promoteTickerToPrimary(draftNodes, activeLeaf.id, ticker))
                             }
-                            className="inline-flex min-h-[34px] items-center rounded-lg bg-emerald-50 px-2.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300"
+                            className="inline-flex min-h-[44px] items-center rounded-lg bg-emerald-50 px-3 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300"
                           >
                             Make #1 BUY
                           </button>
@@ -819,7 +820,7 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                         );
                         setTickerInput('');
                       }}
-                      className="min-h-[34px] shrink-0 rounded-lg bg-amber-600 px-2.5 text-[11px] font-semibold text-white hover:bg-amber-700"
+                      className="min-h-[44px] shrink-0 rounded-lg bg-amber-700 px-3 text-xs font-semibold text-white hover:bg-amber-800"
                     >
                       Move here
                     </button>
@@ -879,7 +880,7 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                         onClick={() =>
                           setActionSheetState({ nodeId: focusedNode.id, initialMode: 'menu' })
                         }
-                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
                       >
                         <MoreHorizontal className="h-4 w-4" />
                       </button>
@@ -955,9 +956,9 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                         Allow selling in this group
                       </span>
                       {partial && (
-                        <span className="shrink-0 rounded bg-violet-100 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                        <Badge tone="violet" variant="tag" className="tabular-nums">
                           {summary.sellableCount}/{summary.totalLeafCount} asset classes
-                        </span>
+                        </Badge>
                       )}
                     </label>
                   );
@@ -969,7 +970,7 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                   <button
                     type="button"
                     onClick={() => applyDraft(evenlyAllocateLevel(draftNodes, currentParentId))}
-                    className="min-h-[38px] rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                    className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                   >
                     Evenly allocate
                   </button>
@@ -977,7 +978,7 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                     <button
                       type="button"
                       onClick={() => applyDraft(normalizeLevel(draftNodes, currentParentId))}
-                      className="min-h-[38px] rounded-xl bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700"
+                      className="min-h-[44px] rounded-xl bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800"
                     >
                       Normalize to 100%
                     </button>
@@ -995,7 +996,7 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                           setAddingKind(null);
                         }
                       }}
-                      className={`inline-flex min-h-[38px] items-center gap-1 rounded-xl px-3 text-xs font-semibold ${
+                      className={`inline-flex min-h-[44px] items-center gap-1 rounded-xl px-3 text-xs font-semibold ${
                         selectMode
                           ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
                           : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
@@ -1030,12 +1031,12 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                     value={wrapGroupName}
                     onChange={(e) => setWrapGroupName(e.target.value)}
                     placeholder="New group name (e.g. Equity)"
-                    className="min-h-[42px] min-w-0 flex-1 rounded-xl border border-emerald-300 bg-white px-3 text-base outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-emerald-700 dark:bg-slate-900"
+                    className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-emerald-300 bg-white px-3 text-base outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-emerald-700 dark:bg-slate-900"
                   />
                   <button
                     type="submit"
                     disabled={selectedIds.size === 0 || !wrapGroupName.trim()}
-                    className="min-h-[42px] shrink-0 rounded-xl bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-45"
+                    className="min-h-[44px] shrink-0 rounded-xl bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-45"
                   >
                     Wrap {selectedIds.size > 0 ? selectedIds.size : ''}
                   </button>
@@ -1076,13 +1077,17 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                           aria-label={`Select ${child.name}`}
                           aria-pressed={isSelected}
                           onClick={() => toggleSelected(child.id)}
-                          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border transition-colors ${
-                            isSelected
-                              ? 'border-emerald-600 bg-emerald-600 text-white'
-                              : 'border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-800'
-                          }`}
+                          className="-ml-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
                         >
-                          {isSelected && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+                          <span
+                            className={`flex h-6 w-6 items-center justify-center rounded-md border transition-colors ${
+                              isSelected
+                                ? 'border-emerald-700 bg-emerald-700 text-white'
+                                : 'border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-800'
+                            }`}
+                          >
+                            {isSelected && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+                          </span>
                         </button>
                       )}
 
@@ -1098,28 +1103,28 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                         className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2.5 text-left"
                       >
                         {child.kind === 'group' ? (
-                          <Folder className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                          <Folder className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
                         ) : (
-                          <Tag className="h-4 w-4 shrink-0 text-slate-400" />
+                          <Tag className="h-4 w-4 shrink-0 text-slate-500 dark:text-slate-400" />
                         )}
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <span className="truncate text-sm font-semibold">
                               {child.name.trim() || '(unnamed)'}
                             </span>
                             {child.kind === 'leaf' && child.allowSell && (
-                              <span className="shrink-0 rounded bg-violet-100 px-1.5 py-0.5 text-[9px] font-semibold text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                              <Badge tone="violet" variant="tag">
                                 Sellable
-                              </span>
+                              </Badge>
                             )}
                             {sellSummary &&
                               sellSummary.totalLeafCount > 0 &&
                               sellSummary.sellableCount > 0 && (
-                                <span className="shrink-0 rounded bg-violet-100 px-1.5 py-0.5 text-[9px] font-semibold tabular-nums text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                                <Badge tone="violet" variant="tag" className="tabular-nums">
                                   {sellSummary.sellableCount === sellSummary.totalLeafCount
                                     ? 'Sellable'
                                     : `${sellSummary.sellableCount}/${sellSummary.totalLeafCount} sellable`}
-                                </span>
+                                </Badge>
                               )}
                             {hasError && (
                               <AlertTriangle
@@ -1160,7 +1165,7 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                             onClick={() =>
                               setActionSheetState({ nodeId: child.id, initialMode: 'menu' })
                             }
-                            className="flex h-10 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                            className="-mr-1 flex h-11 w-11 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
                           >
                             <MoreHorizontal className="h-4 w-4" />
                           </button>
@@ -1191,7 +1196,7 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                         setNewItemTicker('');
                       }}
                       aria-label="Cancel add"
-                      className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                      className="flex h-11 w-11 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
                     >
                       <X className="h-4 w-4" />
                     </button>
@@ -1252,7 +1257,7 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                     <button
                       type="submit"
                       disabled={!newItemName.trim()}
-                      className="min-h-[44px] flex-1 rounded-xl bg-emerald-600 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-45"
+                      className="min-h-[44px] flex-1 rounded-xl bg-emerald-700 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-45"
                     >
                       Add {addingKind === 'leaf' ? 'Asset Class' : 'Group'}
                     </button>
@@ -1269,7 +1274,7 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                     }}
                     className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-2xl border border-dashed border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:border-emerald-400 hover:bg-emerald-50/40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                   >
-                    <Plus className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                    <Plus className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
                     Add Asset Class
                   </button>
                   <button
@@ -1281,7 +1286,7 @@ export function AllocationEditorView(props: AllocationEditorViewProps) {
                     }}
                     className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-2xl border border-dashed border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:border-emerald-400 hover:bg-emerald-50/40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                   >
-                    <FolderPlus className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                    <FolderPlus className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
                     Add Group
                   </button>
                 </div>

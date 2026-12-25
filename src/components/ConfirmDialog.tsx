@@ -56,7 +56,7 @@ export function ConfirmDialog({
             type="button"
             onClick={onConfirm}
             className={`min-h-[44px] flex-1 rounded-xl px-4 text-sm font-semibold text-white ${
-              destructive ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700'
+              destructive ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-700 hover:bg-emerald-800'
             }`}
           >
             {confirmLabel}

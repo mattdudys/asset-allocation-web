@@ -6,6 +6,7 @@ import {
   type DraftValidationResult,
 } from '../../domain/allocationEditor.ts';
 import { formatPercent } from '../../format.ts';
+import { Badge } from '../Badge.tsx';
 import { BottomSheet } from '../BottomSheet.tsx';
 
 interface FullTreePreviewModalProps {
@@ -50,9 +51,9 @@ export function FullTreePreviewModal({
           >
             <div className="flex min-w-0 items-start gap-2">
               {node.kind === 'group' ? (
-                <Folder className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <Folder className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
               ) : (
-                <Tag className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+                <Tag className="mt-0.5 h-4 w-4 shrink-0 text-slate-500 dark:text-slate-400" />
               )}
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
@@ -64,9 +65,9 @@ export function FullTreePreviewModal({
                     {node.name.trim() || '(unnamed)'}
                   </span>
                   {node.kind === 'leaf' && node.allowSell && (
-                    <span className="shrink-0 rounded bg-violet-100 px-1.5 py-0.5 text-[9px] font-semibold text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                    <Badge tone="violet" variant="tag">
                       Sellable
-                    </span>
+                    </Badge>
                   )}
                   {showError && (
                     <AlertCircle
@@ -100,7 +101,7 @@ export function FullTreePreviewModal({
               <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
                 {roundPct2(node.relativeWeightPct)}%
               </p>
-              <p className="text-[10px] text-slate-500 dark:text-slate-400">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 {formatPercent(effective)} total
               </p>
             </div>
@@ -152,7 +153,7 @@ export function FullTreePreviewModal({
             onJumpToNode(null);
             onClose();
           }}
-          className="flex min-h-[42px] w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
+          className="flex min-h-[44px] w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
         >
           <span>Total Portfolio</span>
           <span className="tabular-nums text-emerald-700 dark:text-emerald-400">100%</span>

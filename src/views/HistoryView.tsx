@@ -1,3 +1,4 @@
+import { Badge } from '../components/Badge.tsx';
 import { formatShares, formatShortDate } from '../format.ts';
 import type { TradeLogEntry } from '../state/schema.ts';
 
@@ -40,9 +41,9 @@ export function HistoryView({ history }: HistoryViewProps) {
                           {formatShares(entry.shares)} {entry.ticker}
                         </p>
                         {isSell && (
-                          <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 dark:bg-rose-950 dark:text-rose-300">
+                          <Badge tone="rose" variant="tag">
                             Sell
-                          </span>
+                          </Badge>
                         )}
                       </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -50,9 +51,9 @@ export function HistoryView({ history }: HistoryViewProps) {
                       </p>
                     </div>
                     {entry.undone && (
-                      <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-[10px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                      <Badge tone="slate" variant="pill">
                         Undone
-                      </span>
+                      </Badge>
                     )}
                   </div>
                 );

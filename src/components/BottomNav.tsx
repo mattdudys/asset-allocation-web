@@ -30,18 +30,22 @@ export function BottomNav({ activeTab, onSelect, hasActiveSession }: BottomNavPr
               type="button"
               onClick={() => onSelect(id)}
               aria-current={active ? 'page' : undefined}
-              className={`relative flex min-h-[48px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] font-medium whitespace-nowrap transition-colors ${
+              className={`relative flex min-h-[48px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] font-medium whitespace-nowrap transition active:scale-[0.96] ${
                 active
-                  ? 'text-emerald-600 dark:text-emerald-400'
+                  ? 'text-emerald-700 dark:text-emerald-400'
                   : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
               }`}
             >
-              <span className="relative">
+              <span
+                className={`relative rounded-full px-3 py-0.5 transition-colors ${
+                  active ? 'bg-emerald-700/12 dark:bg-emerald-400/15' : ''
+                }`}
+              >
                 <Icon className="h-5 w-5" strokeWidth={active ? 2.4 : 1.9} />
                 {id === 'invest' && hasActiveSession && (
                   <span
                     aria-label="Active buying session"
-                    className="absolute -right-1 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500 dark:border-slate-900"
+                    className="absolute right-2 top-0 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500 dark:border-slate-900"
                   />
                 )}
               </span>

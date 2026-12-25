@@ -126,7 +126,7 @@ export function PriceOverrideSheet({
 
         <div>
           <label htmlFor="override-note" className="mb-1 block text-sm font-medium">
-            Note <span className="text-slate-400">(optional)</span>
+            Note <span className="text-slate-500 dark:text-slate-400">(optional)</span>
           </label>
           <input
             id="override-note"
@@ -154,7 +154,7 @@ export function PriceOverrideSheet({
         <div className="flex flex-col gap-2 pt-1">
           <button
             type="submit"
-            className="min-h-[48px] w-full rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+            className="min-h-[48px] w-full rounded-xl bg-emerald-700 px-4 text-sm font-semibold text-white transition-colors hover:bg-emerald-800"
           >
             {confirmedLowPrice ? 'Confirm Low Price' : 'Save Override'}
           </button>

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Check, Copy, Download } from 'lucide-react';
+import { Badge } from '../components/Badge.tsx';
 import { YamlImportPanel } from '../components/YamlImportPanel.tsx';
 import { parseNonNegativeDecimal } from '../domain/parseNumeric.ts';
 import { isCompositeConfig, type AssetClassConfig, type PortfolioConfig } from '../domain/types.ts';
@@ -104,15 +105,9 @@ function ShareRow({
           <div className="flex items-center gap-1.5">
             <span className="text-sm font-bold">{meta.ticker}</span>
             {meta.isPrimaryBuyTarget && (
-              <span
-                className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${
-                  shares === 0
-                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                    : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                }`}
-              >
+              <Badge tone={shares === 0 ? 'amber' : 'emerald'} variant="tag" className="font-bold">
                 #1 BUY
-              </span>
+              </Badge>
             )}
           </div>
           <p className="truncate text-xs text-slate-500 dark:text-slate-400">{meta.leafName}</p>
@@ -141,13 +136,15 @@ function ShareRow({
                 e.currentTarget.blur();
               }
             }}
-            className="min-h-[42px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-right text-base font-semibold tabular-nums outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800"
+            className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-right text-base font-semibold tabular-nums outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800"
           />
         </div>
       </div>
-      {error && <p className="mt-1 text-right text-[11px] text-rose-600">{error}</p>}
+      {error && (
+        <p className="mt-1 text-right text-[11px] text-rose-600 dark:text-rose-400">{error}</p>
+      )}
       {quoteNeededHint && (
-        <p className="mt-1 text-[11px] text-amber-600 dark:text-amber-400">
+        <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-400">
           Added shares to secondary ticker — refresh quotes on Invest before buying.
         </p>
       )}
@@ -200,7 +197,7 @@ export function HoldingsView({
             key={id}
             type="button"
             onClick={() => setSegment(id)}
-            className={`min-h-[38px] rounded-lg text-xs font-semibold transition-colors ${
+            className={`min-h-[44px] rounded-lg text-xs font-semibold transition-colors ${
               segment === id
                 ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-slate-100'
                 : 'text-slate-600 dark:text-slate-400'

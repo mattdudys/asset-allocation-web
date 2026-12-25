@@ -166,7 +166,7 @@ export function GuidedBuyingView({
         <button
           type="button"
           onClick={() => setShowCancelConfirm(true)}
-          className="min-h-[40px] rounded-xl border border-slate-300 px-3 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+          className="min-h-[44px] rounded-xl border border-slate-300 px-3 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
         >
           Cancel
         </button>
@@ -183,7 +183,7 @@ export function GuidedBuyingView({
               ref={isActive ? activePillRef : undefined}
               type="button"
               onClick={() => onSelectStep(step.ticker)}
-              className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors ${
+              className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors ${
                 isActive
                   ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
                   : step.status === 'bought'
@@ -221,12 +221,12 @@ export function GuidedBuyingView({
             <p
               className={`mt-4 text-xs font-bold uppercase tracking-widest ${
                 currentStep.status === 'bought'
-                  ? 'text-emerald-600 dark:text-emerald-400'
+                  ? 'text-emerald-700 dark:text-emerald-400'
                   : currentStep.status === 'skipped'
-                    ? 'text-amber-600 dark:text-amber-400'
+                    ? 'text-amber-700 dark:text-amber-400'
                     : isCurrentSell
                       ? 'text-rose-600 dark:text-rose-400'
-                      : 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-emerald-700 dark:text-emerald-400'
               }`}
             >
               {currentStep.status === 'bought'
@@ -248,11 +248,11 @@ export function GuidedBuyingView({
               <span className="text-5xl font-extrabold tracking-tight">{currentStep.ticker}</span>
               {copiedTicker === currentStep.ticker ? (
                 <Check
-                  className="h-5 w-5 text-emerald-600 dark:text-emerald-400"
+                  className="h-5 w-5 text-emerald-700 dark:text-emerald-400"
                   strokeWidth={2.6}
                 />
               ) : (
-                <Copy className="h-5 w-5 text-slate-400 dark:text-slate-500" />
+                <Copy className="h-5 w-5 text-slate-500 dark:text-slate-400" />
               )}
             </button>
             <p
@@ -260,8 +260,8 @@ export function GuidedBuyingView({
               aria-live="polite"
               className={`mt-0.5 min-h-[18px] text-[11px] font-medium ${
                 copiedTicker === currentStep.ticker
-                  ? 'text-emerald-600 dark:text-emerald-400'
-                  : 'text-slate-400 dark:text-slate-500'
+                  ? 'text-emerald-700 dark:text-emerald-400'
+                  : 'text-slate-500 dark:text-slate-400'
               }`}
             >
               {copiedTicker === currentStep.ticker ? 'Copied!' : 'Tap ticker to copy'}
@@ -330,7 +330,7 @@ export function GuidedBuyingView({
                 className={`inline-flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl px-5 text-base font-bold text-white shadow-sm transition-colors disabled:opacity-60 ${
                   isCurrentSell
                     ? 'bg-rose-600 hover:bg-rose-700'
-                    : 'bg-emerald-600 hover:bg-emerald-700'
+                    : 'bg-emerald-700 hover:bg-emerald-800'
                 }`}
               >
                 <Check className="h-5 w-5" strokeWidth={2.6} />
@@ -379,7 +379,7 @@ export function GuidedBuyingView({
           <button
             type="button"
             onClick={onFinish}
-            className="min-h-[54px] w-full rounded-2xl bg-emerald-600 px-5 text-base font-bold text-white shadow-sm hover:bg-emerald-700"
+            className="min-h-[54px] w-full rounded-2xl bg-emerald-700 px-5 text-base font-bold text-white shadow-sm hover:bg-emerald-800"
           >
             Done
           </button>
@@ -400,7 +400,7 @@ export function GuidedBuyingView({
             <button
               type="button"
               onClick={() => handleUndoToast(toast.tradeLogId)}
-              className="min-h-[36px] rounded-lg bg-amber-400 px-3 text-xs font-bold text-slate-950"
+              className="min-h-[44px] rounded-lg bg-amber-400 px-3 text-xs font-bold text-slate-950"
             >
               Undo
             </button>
